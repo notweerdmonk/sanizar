@@ -307,8 +307,8 @@ export async function getSolarSystemScene(horizonsData) {
  * @param {Object} [options={}] Rendering options.
  * @param {number} [options.width=91] Plot width in character columns.
  * @param {number} [options.height=46] Plot height in character rows.
- * @param {number} [options.panelWidth=58] Intended width of the information
- * panel.
+ * @param {number} [options.panelWidth=58] Panel width in character columns; the
+ * legend and coordinate readout are wrapped to fit this width.
  * @param {number} [options.colsPerRow=2] Horizontal character columns per
  * vertical plot row, used for aspect-ratio correction.
  * @returns {Promise<string>} The formatted ASCII plot and information panel.
@@ -318,6 +318,57 @@ export async function getSolarSystemScene(horizonsData) {
  * @throws {Error} If required planet positions are missing or a Horizons
  * request fails.
  */
+/**
+ * @brief Wraps a panel information line to at most `maxWidth` characters.
+ * @details Greedy word wrap; overlong tokens are hard-split. Lines within the
+ * limit are returned as a single-element array.
+ *
+ * @param {string} line Panel text line (legend, readout, or epoch).
+ * @param {number} maxWidth Maximum allowed panel line width in characters.
+ * @returns {string[]} Wrapped panel lines, each no longer than `maxWidth`.
+ */
+function wrapPanelLine(line, maxWidth) {
+  const text = (line ?? "").trim();
+  if (text.length <= maxWidth) {
+    return [text];
+  }
+
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines = [];
+  let current = "";
+
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+
+    if (candidate.length <= maxWidth) {
+      current = candidate;
+      continue;
+    }
+
+    if (current) {
+      lines.push(current);
+    }
+
+    if (word.length > maxWidth) {
+      let remaining = word;
+      while (remaining.length > maxWidth) {
+        lines.push(remaining.slice(0, maxWidth));
+        remaining = remaining.slice(maxWidth);
+      }
+      current = remaining;
+    }
+    else {
+      current = word;
+    }
+  }
+
+  if (current) {
+    lines.push(current);
+  }
+
+  return lines.length > 0 ? lines : [text];
+}
+
 export async function renderSolarSystemAscii(
   horizonsData,
   {
@@ -427,16 +478,18 @@ export async function renderSolarSystemAscii(
     ...positionReadout,
   ];
 
+  const formattedPanelLines = panelLines.flatMap(line => wrapPanelLine(line, panelWidth));
+
   const plotRows = [
     "Sun-centered ecliptic XY projection (AU; z component omitted)",
     ...grid.map(row => row.join("").replace(/\s+$/, "")),
   ].map(line => line.padEnd(width));
 
-  const rowCount = Math.max(plotRows.length, panelLines.length);
+  const rowCount = Math.max(plotRows.length, formattedPanelLines.length);
 
   return Array.from({ length: rowCount }, (_, row) => {
     const plot = plotRows[row] ?? "".padEnd(width);
-    const panel = panelLines[row] ?? "";
+    const panel = formattedPanelLines[row] ?? "";
     return `${plot}    ${panel}`;
   }).join("\n");
 }
