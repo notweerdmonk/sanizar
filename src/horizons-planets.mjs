@@ -92,6 +92,24 @@ function toEclipticXYKm(vectorKm) {
 }
 
 /**
+ * @brief Converts a velocity vector to ecliptic coordinates.
+ * @details Rotates the velocity vector around the X axis using the configured
+ * J2000 obliquity and omits the Z component.
+ *
+ * @param {{x: number, y: number, z: number}} vectorKmPerSec Velocity in kilometers per second.
+ * @returns {{x: number, y: number}} Ecliptic velocity components in kilometers per second.
+ */
+function toEclipticVelocity(vectorKmPerSec) {
+  const cos = Math.cos(OBLIQUITY_RAD);
+  const sin = Math.sin(OBLIQUITY_RAD);
+
+  return {
+    x: vectorKmPerSec.x,
+    y: vectorKmPerSec.y * cos + vectorKmPerSec.z * sin,
+  };
+}
+
+/**
  * @brief Formats an epoch for a Horizons calendar-time query.
  * @details Converts the input to a JavaScript `Date`, validates it, then
  * formats it as an ISO-like UTC calendar string without milliseconds or the
@@ -169,39 +187,7 @@ function parseStateVector(result, targetName) {
 }
 
 /**
- * @brief Parses a position vector from a Horizons response.
- * @details Reads the first position row between the `$$SOE` and `$$EOE`
- * markers and extracts its X, Y, and Z fields.
- *
- * @param {string} result Horizons response text containing vector data.
- * @param {string} name Target name used in error messages.
- * @returns {{x: number, y: number, z: number}} Parsed position vector.
- * @throws {Error} If the response has no vector row or its position
- * components cannot be parsed.
- */
-function parseHorizonsVector(result, name) {
-  const start = result.indexOf("$$SOE");
-  const end = result.indexOf("$$EOE");
-
-  if (start < 0 || end < 0 || end <= start) {
-    throw new Error(`No vector row found for ${name}`);
-  }
-
-  const row = result.slice(start + "$$SOE".length, end);
-  const number = "[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?";
-  const match = row.match(
-    new RegExp(
-      `\\bX\\s*=\\s*(${number})[\\s\\S]*?\\bY\\s*=\\s*(${number})[\\s\\S]*?\\bZ\\s*=\\s*(${number})`,
-      "i",
-    ),
-  );
-
-  if (!match) {
-    throw new Error(`Could not parse position vector for ${name}`);
-  }
-
-  return { x: Number(match[1]), y: Number(match[2]), z: Number(match[3]) };
-}
+ * @brief Parses a full state vector (position and velocity) from a Horizons response.
 
 /**
  * @brief Fetches a state vector from JPL Horizons.
@@ -339,15 +325,20 @@ export async function getPlanetVectors({ epoch = new Date() } = {}) {
 }
 
 /**
- * @brief Fetches a satellite position relative to its planet's center.
+ * @brief Fetches a satellite state vector relative to its planet's center.
  * @details Requests a Horizons vector in ICRF coordinates, then returns the
- * parsed position vector. The result's position components are in kilometers.
+ * parsed position and velocity. The result's position components are in
+ * kilometers and velocity components are in kilometers per second, relative
+ * to the parent planet's center.
  *
  * @param {{name: string, id: string}} moon Satellite metadata.
  * @param {{name: string, centerId: string}} planet Parent-planet metadata.
  * @param {string} epochUTC Calendar epoch string formatted for Horizons.
- * @returns {Promise<{x: number, y: number, z: number}>} Satellite position
- * vector in kilometers, relative to the parent planet's center.
+ * @returns {Promise<{
+ *   positionKm: {x: number, y: number, z: number},
+ *   velocityKmPerSec: {x: number, y: number, z: number}
+ * }>} Satellite position and velocity, in kilometers and kilometers per
+ * second, relative to the parent planet's center.
  * @throws {Error} If the HTTP request fails, Horizons reports an error, or
  * the response cannot be parsed.
  */
@@ -380,7 +371,7 @@ export async function fetchSatelliteVector(moon, planet, epochUTC) {
     throw new Error(`Unexpected Horizons response for ${moon.name}`);
   }
 
-  return parseHorizonsVector(payload.result, moon.name);
+  return parseStateVector(payload.result, moon.name);
 }
 
 /**
@@ -411,20 +402,22 @@ export async function fetchPlanetarySystem(planet, epochUTC, do_async = false) {
     /* Query Horizons concurrently. */
     moons = await Promise.all(
       planet.moons.map(async (moon) => {
-        const vectorKm = await fetchSatelliteVector(moon, planet, epochUTC);
-        const positionKm = toEclipticXYKm(vectorKm);
+        const vector = await fetchSatelliteVector(moon, planet, epochUTC);
+        const positionKm = toEclipticXYKm(vector.positionKm);
+        const velocityKmPerSec = toEclipticVelocity(vector.velocityKmPerSec);
 
-        return { ...moon, positionKm };
+        return { ...moon, positionKm, velocityKmPerSec };
       }),
     );
   }
   else {
     /* Query Horizons one moon at a time. */
     for (const moon of planet.moons) {
-      const vectorKm = await fetchSatelliteVector(moon, planet, epochUTC);
-      const positionKm = toEclipticXYKm(vectorKm);
+      const vector = await fetchSatelliteVector(moon, planet, epochUTC);
+      const positionKm = toEclipticXYKm(vector.positionKm);
+      const velocityKmPerSec = toEclipticVelocity(vector.velocityKmPerSec);
 
-      moons.push({ ...moon, positionKm });
+      moons.push({ ...moon, positionKm, velocityKmPerSec });
     }
   }
 

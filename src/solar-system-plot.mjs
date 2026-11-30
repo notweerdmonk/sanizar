@@ -61,51 +61,66 @@ const MARKERS = {
 };
 
 /**
- * @brief Parses the first position vector from a Horizons response.
- * @details Extracts the X, Y, and Z values between the `$$SOE` and `$$EOE`
- * markers in the response text.
+ * @brief Parses a full state vector (position and velocity) from a Horizons response.
+ * @details Extracts X, Y, Z, VX, VY, and VZ between the `$$SOE` and `$$EOE` markers.
  *
- * @param {string} result Horizons response text containing an ephemeris result.
+ * @param {string} result Horizons response text containing state-vector data.
  * @param {string} name Object name, used in error messages.
- * @returns {{x: number, y: number, z: number}} The parsed position vector.
- * @throws {Error} If the response contains no vector row or the vector cannot
- * be parsed.
+ * @returns {{positionKm: {x: number, y: number, z: number}, velocityKmPerSec: {x: number, y: number, z: number}}}} Parsed position in kilometers and velocity in kilometers per second.
+ * @throws {Error} If the response has no vector row or required components cannot be parsed.
  */
-function parseHorizonsVector(result, name) {
+function parseHorizonsState(result, name) {
   const start = result.indexOf("$$SOE");
   const end = result.indexOf("$$EOE");
 
   if (start < 0 || end < 0 || end <= start) {
-    throw new Error(`No vector row found for ${name}`);
+    throw new Error(`No state-vector rows found for ${name}`);
   }
 
   const row = result.slice(start + "$$SOE".length, end);
 
   const number = "[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?";
-  const match = row.match(
+  const positionMatch = row.match(
     new RegExp(
       `\\bX\\s*=\\s*(${number})[\\s\\S]*?\\bY\\s*=\\s*(${number})[\\s\\S]*?\\bZ\\s*=\\s*(${number})`,
       "i",
     ),
   );
+  const velocityMatch = row.match(
+    new RegExp(
+      `\\bVX\\s*=\\s*(${number})[\\s\\S]*?\\bVY\\s*=\\s*(${number})[\\s\\S]*?\\bVZ\\s*=\\s*(${number})`,
+      "i",
+    ),
+  );
 
-  if (!match) {
-    throw new Error(`Could not parse position vector for ${name}`);
+  if (!positionMatch || !velocityMatch) {
+    throw new Error(`Could not parse Horizons state vector for ${name}`);
   }
 
-  return { x: Number(match[1]), y: Number(match[2]), z: Number(match[3]) };
+  return {
+    positionKm: {
+      x: Number(positionMatch[1]),
+      y: Number(positionMatch[2]),
+      z: Number(positionMatch[3]),
+    },
+    velocityKmPerSec: {
+      x: Number(velocityMatch[1]),
+      y: Number(velocityMatch[2]),
+      z: Number(velocityMatch[3]),
+    },
+  };
 }
 
 /**
- * @brief Fetches an object's geocentric position vector from JPL Horizons.
+ * @brief Fetches an object's geocentric state vector from JPL Horizons.
  * @details Requests a vector relative to Earth's center at the specified
- * calendar epoch. The returned components are in kilometers.
+ * calendar epoch, including position and velocity. The returned components are
+ * in kilometers and kilometers per second.
  *
  * @param {string} targetId Horizons target identifier.
  * @param {string} name Object name, used in error messages.
  * @param {string} epochUTC Calendar epoch string passed to Horizons.
- * @returns {Promise<{x: number, y: number, z: number}>} The geocentric
- * position vector in kilometers.
+ * @returns {Promise<{positionKm: {x: number, y: number, z: number}, velocityKmPerSec: {x: number, y: number, z: number}}}>} The geocentric position and velocity.
  * @throws {Error} If the HTTP request fails, Horizons returns an error, or its
  * response cannot be parsed.
  */
@@ -137,7 +152,7 @@ async function fetchGeocentricPosition(targetId, name, epochUTC) {
     throw new Error(`Unexpected Horizons response for ${name}`);
   }
 
-  return parseHorizonsVector(payload.result, name);
+  return parseHorizonsState(payload.result, name);
 }
 
 /**
@@ -172,6 +187,109 @@ function toEclipticXY(vectorKm) {
   return {
     x: xEcliptic / KM_PER_AU,
     y: yEcliptic / KM_PER_AU,
+  };
+}
+
+/**
+ * @brief Converts a velocity vector to ecliptic coordinates in AU.
+ * @details Rotates the velocity vector around the X axis using the configured
+ * J2000 obliquity, omitting the Z component, and converts kilometers per second
+ * to AU per second.
+ *
+ * @param {{x: number, y: number, z: number}} vectorKmPerSec Velocity in kilometers per second.
+ * @returns {{x: number, y: number}} Ecliptic velocity components in AU per second.
+ */
+function toEclipticVelocity(vectorKmPerSec) {
+  const cos = Math.cos(OBLIQUITY_RAD);
+  const sin = Math.sin(OBLIQUITY_RAD);
+
+  /* Rotate equatorial ICRF velocity around the X axis. */
+  return {
+    x: vectorKmPerSec.x,
+    y: (vectorKmPerSec.y * cos + vectorKmPerSec.z * sin) / KM_PER_AU,
+  };
+}
+
+/**
+ * @brief Builds a Sun-centered scene for plotting the solar system.
+ *
+ * Retrieves planetary position vectors, converts the geocentric positions
+ * into Sun-centered ecliptic XY coordinates, and returns them in the shared
+ * scene format. Coordinates are expressed in astronomical units (AU), with
+ * the Sun at the origin. The scene epoch corresponds to the ephemeris data
+ * used for the calculation.
+ *
+ * @return {Object} Solar-system scene with `title`, `units`, `epoch`, and
+ *                  `objects` fields. Each object contains `id`, `name`,
+ *                  `label`, `x`, `y`, and `velocityAU`.
+ *
+ * @throws {Error} If ephemeris data cannot be retrieved or processed.
+ */
+export async function getSolarSystemScene(horizonsData) {
+  if (!horizonsData?.epochUTC || !Array.isArray(horizonsData.planets)) {
+    throw new TypeError("Expected the object returned by getPlanetVectors()");
+  }
+
+  const epochUTC = horizonsData.epochUTC;
+
+  // Fetch both at the exact epoch used for the planet vectors.
+  const [sunState, plutoState] = await Promise.all([
+    fetchGeocentricPosition("10", "Sun", epochUTC),
+    fetchGeocentricPosition("999", "Pluto", epochUTC),
+  ]);
+
+  const objects = [{
+    id: "10",
+    name: "Sun",
+    label: "*",
+    x: 0,
+    y: 0,
+  }];
+
+  for (const planet of horizonsData.planets) {
+    const planetGeo = planet.geocentric;
+    if (!planetGeo) {
+      throw new Error(`Missing geocentric position for ${planet.name}`);
+    }
+
+    // Convert Earth-relative vectors to Sun-relative vectors, then to ecliptic AU.
+    const positionAU = toEclipticXY(
+      subtract(planetGeo.positionKm, sunState.positionKm),
+    );
+    const velocityAU = toEclipticVelocity(
+      subtract(planetGeo.velocityKmPerSec, sunState.velocityKmPerSec),
+    );
+
+    objects.push({
+      id: planet.id,
+      name: planet.name,
+      label: MARKERS[planet.name] ?? "?",
+      x: positionAU.x,
+      y: positionAU.y,
+      velocityAU,
+    });
+  }
+
+  const plutoAU = toEclipticXY(
+    subtract(plutoState.positionKm, sunState.positionKm),
+  );
+  const plutoVelocityAU = toEclipticVelocity(
+    subtract(plutoState.velocityKmPerSec, sunState.velocityKmPerSec),
+  );
+  objects.push({
+    id: "999",
+    name: "Pluto",
+    label: MARKERS.Pluto,
+    x: plutoAU.x,
+    y: plutoAU.y,
+    velocityAU: plutoVelocityAU,
+  });
+
+  return {
+    title: "Solar system",
+    units: "AU",
+    epoch: epochUTC,
+    objects,
   };
 }
 
@@ -223,48 +341,12 @@ export async function renderSolarSystemAscii(
 
   const epochUTC = horizonsData.epochUTC;
 
-  /* Horizons target IDs: Sun 10, Pluto 999. */
-  const [sunGeo, plutoGeo] = await Promise.all([
-    fetchGeocentricPosition("10", "Sun", epochUTC),
-    fetchGeocentricPosition("999", "Pluto", epochUTC),
-  ]);
-
-  const objects = [];
-
-  for (const planet of horizonsData.planets) {
-    if (planet.name === "Earth") {
-      /* Earth relative to Earth's center is the zero vector. */
-      objects.push({
-        name: "Earth",
-        marker: MARKERS.Earth,
-        positionAU: toEclipticXY({
-          x: -sunGeo.x,
-          y: -sunGeo.y,
-          z: -sunGeo.z,
-        }),
-      });
-      continue;
-    }
-
-    const planetGeo = planet.geocentric?.positionKm;
-    if (!planetGeo) {
-      throw new Error(`Missing geocentric position for ${planet.name}`);
-    }
-
-    /* r(planet from Sun) = r(planet from Earth) - r(Sun from Earth) */
-    objects.push({
-      name: planet.name,
-      marker: MARKERS[planet.name] ?? "?",
-      positionAU: toEclipticXY(subtract(planetGeo, sunGeo)),
-    });
-  }
-
-  const plutoHeliocentric = subtract(plutoGeo, sunGeo);
-  objects.push({
-    name: "Pluto",
-    marker: MARKERS.Pluto,
-    positionAU: toEclipticXY(plutoHeliocentric),
-  });
+  const scene = await getSolarSystemScene(horizonsData);
+  const objects = scene.objects.map(({ name, label, x, y }) => ({
+    name,
+    marker: label,
+    positionAU: { x, y },
+  }));
 
   const centerX = Math.floor(width / 2);
   const centerY = Math.floor(height / 2);

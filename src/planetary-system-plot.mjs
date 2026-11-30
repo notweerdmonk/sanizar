@@ -142,6 +142,74 @@ export function resolvePlanet(name) {
 }
 
 /**
+ * @brief Repeatedly fetches and reports ephemeris positions for a planet.
+ * @details Calls the supplied fetcher immediately, then again after each
+ * request completes. This avoids overlapping requests and uses each fetched
+ * result as-is; it does not interpolate or advance coordinates locally.
+ *
+ * @param {string} name Planet name accepted by resolvePlanet().
+ * @param {Object} options Tracking options.
+ * @param {(planet: Object) => Promise<Object>} options.fetchEphemeris
+ * Fetcher that returns fresh planetary-system data from ephemeris sources.
+ * @param {(data: Object) => void} options.onUpdate Called with each fetched
+ * planetary-system result.
+ * @param {(error: Error) => void} [options.onError] Called if a fetch fails.
+ * @param {number} [options.intervalMs=60000] Delay between completed fetches,
+ * in milliseconds. Must be a positive finite number.
+ * @returns {() => void} Stops future fetches. An in-progress fetch is allowed
+ * to finish, but its result will not be sent to onUpdate after stopping.
+ * @throws {TypeError} If required callbacks are missing or invalid.
+ * @throws {RangeError} If intervalMs is not a positive finite number.
+ */
+export function trackPlanetarySystem(
+  name,
+  {
+    fetchEphemeris,
+    onUpdate,
+    onError = error => console.error(error),
+    intervalMs = 60_000,
+  } = {},
+) {
+  const planet = resolvePlanet(name);
+
+  if (typeof fetchEphemeris !== "function") {
+    throw new TypeError("fetchEphemeris must be a function");
+  }
+  if (typeof onUpdate !== "function") {
+    throw new TypeError("onUpdate must be a function");
+  }
+  if (typeof onError !== "function") {
+    throw new TypeError("onError must be a function");
+  }
+  if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
+    throw new RangeError("intervalMs must be a positive finite number");
+  }
+
+  let stopped = false;
+  let timer;
+
+  async function refresh() {
+    try {
+      const data = await fetchEphemeris(planet);
+      if (!stopped) onUpdate(data);
+    }
+    catch (error) {
+      if (!stopped) onError(error);
+    }
+    finally {
+      if (!stopped) timer = setTimeout(refresh, intervalMs);
+    }
+  }
+
+  void refresh();
+
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
+}
+
+/**
  * @brief Renders a planetary system as a two-dimensional ASCII plot.
  * @details Projects the planet and its satellites onto an ecliptic XY plane
  * in kilometers. The planet is plotted at the origin; the view is scaled to
@@ -160,8 +228,8 @@ export function resolvePlanet(name) {
  * @param {Object} [options={}] Plot layout options.
  * @param {number} [options.width=91] Plot width in character columns.
  * @param {number} [options.height=46] Plot height in character rows.
- * @param {number} [options.panelWidth=58] Panel-width option accepted by the
- * renderer; currently not used to constrain the panel output.
+ * @param {number} [options.panelWidth=58] Intended width of the information
+ * panel.
  * @param {number} [options.colsPerRow=2] Horizontal character columns per
  * vertical plot row, used to correct for terminal character proportions.
  * @returns {string} The formatted ASCII plot and information panel.
