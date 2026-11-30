@@ -1,0 +1,7 @@
+" Project settings
+
+augroup project_local_settings
+  autocmd!
+  autocmd BufNewFile,BufReadPost * setlocal fileencoding=utf-8 fileformat=unix fixendofline expandtab tabstop=2 shiftwidth=2 softtabstop=2
+  autocmd BufWritePre * if &buftype ==# '' && tolower(expand('%:e')) !=# 'md' | keeppatterns %s/\s\+$//e | endif
+augroup END

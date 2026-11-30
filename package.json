@@ -1,0 +1,24 @@
+{
+  "name": "sanizar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plot solar-system and planetary-system positions as ASCII art using JPL Horizons data.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node ./src/main.mjs",
+    "solar": "node ./src/main.mjs --solar-system",
+    "planet": "node ./src/main.mjs --planet",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "check-tty": "node -p \"process.stdout.isTTY\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@stylistic/eslint-plugin": "^6.0.1",
+    "eslint": "^9.0.0",
+    "globals": "^15.12.0"
+  }
+}
