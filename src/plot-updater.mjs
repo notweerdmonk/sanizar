@@ -234,7 +234,6 @@ export function startPlanetarySystemPlotUpdater({
     }
     catch (error) {
       onError(error);
-      stopped = true;
     }
 
     if (!stopped) {
