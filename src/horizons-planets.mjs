@@ -256,6 +256,8 @@ async function fetchVector(targetId, targetName, center, epochText) {
  * @param {Object} [options={}] Fetch options.
  * @param {Date|string|number} [options.epoch=new Date()] Epoch for all
  * Horizons requests.
+ * @param {Object} [options.probe] Probe sink used to record fetched API
+ * vector results.
  * @returns {Promise<{
  *   epochUTC: string,
  *   frame: string,
@@ -268,7 +270,7 @@ async function fetchVector(targetId, targetName, center, epochText) {
  * @throws {Error} If a Horizons request fails or its response cannot be
  * parsed.
  */
-export async function getPlanetVectors({ epoch = new Date() } = {}) {
+export async function getPlanetVectors({ epoch = new Date(), probe } = {}) {
   const epochUTC = formatHorizonsTime(epoch);
   const planets = [];
 
@@ -297,12 +299,28 @@ export async function getPlanetVectors({ epoch = new Date() } = {}) {
       epochUTC,
     );
 
+    probe?.recordApi?.({
+      epochUTC,
+      targetId: planet.id,
+      name: planet.name,
+      positionKm: geocentric.positionKm,
+      velocityKmPerSec: geocentric.velocityKmPerSec,
+    });
+
     const fromEverest = await fetchVector(
       planet.id,
       planet.name,
       "coord@399",
       epochUTC,
     );
+
+    probe?.recordApi?.({
+      epochUTC,
+      targetId: planet.id,
+      name: planet.name,
+      positionKm: fromEverest.positionKm,
+      velocityKmPerSec: fromEverest.velocityKmPerSec,
+    });
 
     planets.push({
       name: planet.name,
@@ -387,6 +405,8 @@ export async function fetchSatelliteVector(moon, planet, epochUTC) {
  * requests.
  * @param {boolean} [do_async=false] If `true`, fetch satellite vectors
  * concurrently; otherwise, fetch them one at a time.
+ * @param {Object} [probe] Probe sink used to record fetched satellite API
+ * results.
  * @returns {Promise<{
  *   planet: Object,
  *   epochUTC: string,
@@ -395,7 +415,7 @@ export async function fetchSatelliteVector(moon, planet, epochUTC) {
  * @throws {Error} If any satellite request fails or its response cannot be
  * parsed.
  */
-export async function fetchPlanetarySystem(planet, epochUTC, do_async = false) {
+export async function fetchPlanetarySystem(planet, epochUTC, do_async = false, probe) {
   let moons = [];
 
   if (do_async === true) {
@@ -405,6 +425,14 @@ export async function fetchPlanetarySystem(planet, epochUTC, do_async = false) {
         const vector = await fetchSatelliteVector(moon, planet, epochUTC);
         const positionKm = toEclipticXYKm(vector.positionKm);
         const velocityKmPerSec = toEclipticVelocity(vector.velocityKmPerSec);
+
+        probe?.recordApi?.({
+          epochUTC,
+          targetId: moon.id,
+          name: moon.name,
+          positionKm,
+          velocityKmPerSec,
+        });
 
         return { ...moon, positionKm, velocityKmPerSec };
       }),
@@ -416,6 +444,14 @@ export async function fetchPlanetarySystem(planet, epochUTC, do_async = false) {
       const vector = await fetchSatelliteVector(moon, planet, epochUTC);
       const positionKm = toEclipticXYKm(vector.positionKm);
       const velocityKmPerSec = toEclipticVelocity(vector.velocityKmPerSec);
+
+      probe?.recordApi?.({
+        epochUTC,
+        targetId: moon.id,
+        name: moon.name,
+        positionKm,
+        velocityKmPerSec,
+      });
 
       moons.push({ ...moon, positionKm, velocityKmPerSec });
     }

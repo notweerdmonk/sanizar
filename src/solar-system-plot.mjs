@@ -311,6 +311,8 @@ export async function getSolarSystemScene(horizonsData) {
  * legend and coordinate readout are wrapped to fit this width.
  * @param {number} [options.colsPerRow=2] Horizontal character columns per
  * vertical plot row, used for aspect-ratio correction.
+ * @param {Object} [options.probe] Probe sink used to record plotted
+ * coordinates.
  * @returns {Promise<string>} The formatted ASCII plot and information panel.
  * @throws {TypeError} If `horizonsData` does not have the expected shape.
  * @throws {RangeError} If the plot dimensions or aspect-ratio setting are
@@ -376,6 +378,7 @@ export async function renderSolarSystemAscii(
     height = 46,
     panelWidth = 58,
     colsPerRow = 2,
+    probe,
   } = {},
 ) {
   if (!horizonsData?.epochUTC || !Array.isArray(horizonsData.planets)) {
@@ -398,6 +401,15 @@ export async function renderSolarSystemAscii(
     marker: label,
     positionAU: { x, y },
   }));
+
+  for (const object of objects) {
+    probe?.recordPlotted?.({
+      epochUTC,
+      name: object.name,
+      marker: object.marker,
+      positionAU: { x: object.positionAU.x, y: object.positionAU.y },
+    });
+  }
 
   const centerX = Math.floor(width / 2);
   const centerY = Math.floor(height / 2);

@@ -232,6 +232,8 @@ export function trackPlanetarySystem(
  * legend and coordinate readout are wrapped to fit this width.
  * @param {number} [options.colsPerRow=2] Horizontal character columns per
  * vertical plot row, used to correct for terminal character proportions.
+ * @param {Object} [options.probe] Probe sink used to record plotted
+ * coordinates.
  * @returns {string} The formatted ASCII plot and information panel.
  * @throws {RangeError} If the plot dimensions or `colsPerRow` value are
  * invalid.
@@ -294,6 +296,7 @@ export function renderPlanetarySystem(
     height = 46,
     panelWidth = 58,
     colsPerRow = 2,
+    probe,
   } = {},
 ) {
   if (!data?.epochUTC || !Array.isArray(data.objects)) {
@@ -352,6 +355,13 @@ export function renderPlanetarySystem(
     const row = Math.round(centerY - object.positionKm.y / kmPerRow);
 
     if (row < 0 || row >= height || col < 0 || col >= width) continue;
+
+    probe?.recordPlotted?.({
+      epochUTC: data.epochUTC,
+      name: object.name,
+      marker: object.marker,
+      positionKm: { x: object.positionKm.x, y: object.positionKm.y },
+    });
 
     const key = `${row},${col}`;
     if (occupied.has(key)) {

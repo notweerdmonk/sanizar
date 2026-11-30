@@ -65,7 +65,7 @@ function gridFingerprint(plotText) {
  * error unless stopped.
  *
  * @param {Object} [options={}] Updater configuration.
- * @param {number} [options.intervalMs=3600000] Delay in milliseconds between
+ * @param {number} [options.intervalMs=600000] Delay in milliseconds between
  * completed update cycles. Must be finite and greater than zero.
  * @param {Object} [options.renderOptions={}] Options forwarded to
  * `renderSolarSystemAscii()`.
@@ -73,6 +73,8 @@ function gridFingerprint(plotText) {
  * stream used for plot output. May expose an `isTTY` property.
  * @param {Function} [options.onError] Callback invoked when an update cycle
  * fails. Receives the error as its argument.
+ * @param {Object} [options.probe] Probe sink used to record tracking results
+ * and pass to the renderer.
  * @returns {Function} A function that stops future polling and clears the
  * pending timer.
  * @throws {RangeError} If `intervalMs` is not finite and greater than zero.
@@ -82,6 +84,7 @@ export function startPlanetPlotUpdater({
   renderOptions = {},
   output = process.stdout,
   onError = error => console.error("Planet plot update failed:", error),
+  probe,
 } = {}) {
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
     throw new RangeError("intervalMs must be a positive number");
@@ -112,7 +115,8 @@ export function startPlanetPlotUpdater({
 
     try {
       const ephemeris = await getPlanetVectors();
-      const plot = await renderSolarSystemAscii(ephemeris, renderOptions);
+      probe?.recordTracking?.(ephemeris);
+      const plot = await renderSolarSystemAscii(ephemeris, { ...renderOptions, probe });
       const grid = gridFingerprint(plot);
 
       /*
@@ -161,7 +165,7 @@ export function startPlanetPlotUpdater({
  * @param {Object} options Updater configuration.
  * @param {string} options.planetName Name of a planet supported by
  * `resolvePlanet()`.
- * @param {number} [options.intervalMs=3600000] Delay in milliseconds between
+ * @param {number} [options.intervalMs=600000] Delay in milliseconds between
  * completed update cycles. Must be finite and greater than zero.
  * @param {Object} [options.renderOptions={}] Options forwarded to
  * `renderPlanetarySystem()`.
@@ -169,6 +173,8 @@ export function startPlanetPlotUpdater({
  * stream used for plot output. May expose an `isTTY` property.
  * @param {Function} [options.onError] Callback invoked when an update cycle
  * fails. Receives the error as its argument.
+ * @param {Object} [options.probe] Probe sink used to record tracking results
+ * and pass to the renderer.
  * @returns {Function} A function that stops future polling and clears the
  * pending timer.
  * @throws {Error} If `planetName` is not supported.
@@ -181,6 +187,7 @@ export function startPlanetarySystemPlotUpdater({
   output = process.stdout,
   onError = error =>
     console.error("Planetary-system plot update failed:", error),
+  probe,
 } = {}) {
   const planet = resolvePlanet(planetName);
 
@@ -217,8 +224,9 @@ export function startPlanetarySystemPlotUpdater({
         .replace("T", " ")
         .replace(/\.\d{3}Z$/, "");
 
-      const data = await fetchPlanetarySystem(planet, epochUTC, false);
-      const plot = renderPlanetarySystem(data, renderOptions);
+      const data = await fetchPlanetarySystem(planet, epochUTC, false, probe);
+      probe?.recordTracking?.(data);
+      const plot = renderPlanetarySystem(data, { ...renderOptions, probe });
       const grid = gridFingerprint(plot);
 
       if (previousGrid === undefined || grid !== previousGrid) {
