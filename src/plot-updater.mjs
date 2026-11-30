@@ -65,7 +65,7 @@ function gridFingerprint(plotText) {
  * error unless stopped.
  *
  * @param {Object} [options={}] Updater configuration.
- * @param {number} [options.intervalMs=600000] Delay in milliseconds between
+ * @param {number} [options.intervalMs=3600000] Delay in milliseconds between
  * completed update cycles. Must be finite and greater than zero.
  * @param {Object} [options.renderOptions={}] Options forwarded to
  * `renderSolarSystemAscii()`.
@@ -78,7 +78,7 @@ function gridFingerprint(plotText) {
  * @throws {RangeError} If `intervalMs` is not finite and greater than zero.
  */
 export function startPlanetPlotUpdater({
-  intervalMs = 10 * 60 * 1000,
+  intervalMs = 60 * 60 * 1000,
   renderOptions = {},
   output = process.stdout,
   onError = error => console.error("Planet plot update failed:", error),
@@ -139,7 +139,7 @@ export function startPlanetPlotUpdater({
      * polling cycles.
      */
     if (!stopped) {
-      timer = setTimeout(update, 3000);
+      timer = setTimeout(update, intervalMs);
     }
   }
 
@@ -161,7 +161,7 @@ export function startPlanetPlotUpdater({
  * @param {Object} options Updater configuration.
  * @param {string} options.planetName Name of a planet supported by
  * `resolvePlanet()`.
- * @param {number} [options.intervalMs=600000] Delay in milliseconds between
+ * @param {number} [options.intervalMs=3600000] Delay in milliseconds between
  * completed update cycles. Must be finite and greater than zero.
  * @param {Object} [options.renderOptions={}] Options forwarded to
  * `renderPlanetarySystem()`.
@@ -176,7 +176,7 @@ export function startPlanetPlotUpdater({
  */
 export function startPlanetarySystemPlotUpdater({
   planetName,
-  intervalMs = 10 * 60 * 1000,
+  intervalMs = 60 * 60 * 1000,
   renderOptions = {},
   output = process.stdout,
   onError = error =>
@@ -217,7 +217,7 @@ export function startPlanetarySystemPlotUpdater({
         .replace("T", " ")
         .replace(/\.\d{3}Z$/, "");
 
-      const data = await fetchPlanetarySystem(planet, epochUTC);
+      const data = await fetchPlanetarySystem(planet, epochUTC, false);
       const plot = renderPlanetarySystem(data, renderOptions);
       const grid = gridFingerprint(plot);
 
@@ -238,7 +238,7 @@ export function startPlanetarySystemPlotUpdater({
     }
 
     if (!stopped) {
-      timer = setTimeout(update, 3000);
+      timer = setTimeout(update, intervalMs);
     }
   }
 

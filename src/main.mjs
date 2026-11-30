@@ -26,7 +26,7 @@
  * @brief Command-line entry point for the astronomical plot updater.
  * @details Selects either a Sun-centered solar-system plot or a
  * planet-centered planetary-system plot, then starts the corresponding
- * asynchronous updater with a 10-minute refresh interval. Handles Ctrl+C
+ * asynchronous updater with a 60-minute refresh interval. Handles Ctrl+C
  * by stopping the active updater and supports command-line usage errors.
  */
 
@@ -84,7 +84,7 @@ try {
     if (args.length > 1) throw new Error("Unexpected extra arguments");
 
     stop = startPlanetPlotUpdater({
-      intervalMs: 10 * 60 * 1000,
+      intervalMs: 60 * 60 * 1000,
       renderOptions: {
         width: 120,
         panelWidth: 64,
@@ -99,7 +99,7 @@ try {
 
     stop = startPlanetarySystemPlotUpdater({
       planetName: args[1],
-      intervalMs: 10 * 60 * 1000,
+      intervalMs: 60 * 60 * 1000,
       renderOptions: {
         width: 120,
         panelWidth: 64,
