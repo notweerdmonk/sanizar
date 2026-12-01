@@ -77,7 +77,7 @@ function usage() {
  * @brief Parses explicit observer coordinates from a comma-separated string.
  * @param {string} input Coordinates string in `"latitude,longitude,altitude"` form.
  * @returns {Object} Observer coordinates with `latitude`, `longitude`, and `altitudeKm`.
- * @throws {Error} If latitude or longitude are not finite numbers or are out of range.
+ * @throws {Error} If latitude or longitude are not finite numbers or are out of range, or altitude is not a non-negative finite number.
  */
 function parseObserverCoordinates(input) {
   const parts = String(input).split(",").map(part => Number(part.trim()));
@@ -89,7 +89,10 @@ function parseObserverCoordinates(input) {
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
     throw new Error("--observer latitude must be within [-90, 90] and longitude within [-180, 180]");
   }
-  const altitudeKm = Number.isFinite(parts[2]) ? parts[2] : 0;
+  const altitudeKm = Number(parts[2]);
+  if (!Number.isFinite(altitudeKm) || altitudeKm < 0) {
+    throw new Error("--observer altitude must be a non-negative finite number");
+  }
   return { latitude, longitude, altitudeKm };
 }
 
@@ -162,6 +165,12 @@ let observer;
 const probe = createProbeRecorder();
 
 try {
+  const positionalArgs = extractPositionalArgs(args);
+  const resolvedMode = mode ?? "--solar-system";
+  if (resolvedMode !== "--solar-system" && resolvedMode !== "-ss" && resolvedMode !== "--planet" && resolvedMode !== "-p") {
+    throw new Error(`Unknown option: ${resolvedMode}`);
+  }
+
   const vantageIndex = args.findIndex(arg => arg === "--vantage" || arg === "-v");
   const observerIndex = args.findIndex(arg => arg === "--observer" || arg === "-o");
   if (vantageIndex !== -1) {
@@ -186,7 +195,6 @@ try {
     observer = await promptObserver();
   }
 
-  const positionalArgs = extractPositionalArgs(args);
   if (positionalArgs.length === 0 || mode === "--solar-system" || mode === "-ss") {
     if (positionalArgs.length > 1) throw new Error("Unexpected extra arguments");
 
