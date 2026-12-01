@@ -69,6 +69,9 @@ function gridFingerprint(plotText) {
  * completed update cycles. Must be finite and greater than zero.
  * @param {Object} [options.renderOptions={}] Options forwarded to
  * `renderSolarSystemAscii()`.
+ * @param {Object} [options.observer] Observer geodetic coordinates used for
+ * topocentric ephemeris queries and plotted-coordinate metadata; defaults to
+ * the Mount Everest reference.
  * @param {NodeJS.WritableStream} [options.output=process.stdout] Writable
  * stream used for plot output. May expose an `isTTY` property.
  * @param {Function} [options.onError] Callback invoked when an update cycle
@@ -82,6 +85,7 @@ function gridFingerprint(plotText) {
 export function startPlanetPlotUpdater({
   intervalMs = 60 * 60 * 1000,
   renderOptions = {},
+  observer,
   output = process.stdout,
   onError = error => console.error("Planet plot update failed:", error),
   probe,
@@ -114,9 +118,13 @@ export function startPlanetPlotUpdater({
     if (stopped) return;
 
     try {
-      const ephemeris = await getPlanetVectors();
+      const ephemeris = await getPlanetVectors({ observer });
       probe?.recordTracking?.(ephemeris);
-      const plot = await renderSolarSystemAscii(ephemeris, { ...renderOptions, probe });
+      const plot = await renderSolarSystemAscii(ephemeris, {
+        ...renderOptions,
+        observer,
+        probe,
+      });
       const grid = gridFingerprint(plot);
 
       /*
@@ -169,6 +177,8 @@ export function startPlanetPlotUpdater({
  * completed update cycles. Must be finite and greater than zero.
  * @param {Object} [options.renderOptions={}] Options forwarded to
  * `renderPlanetarySystem()`.
+ * @param {Object} [options.observer] Observer geodetic coordinates recorded
+ * with plotted-coordinate metadata; defaults to the Mount Everest reference.
  * @param {NodeJS.WritableStream} [options.output=process.stdout] Writable
  * stream used for plot output. May expose an `isTTY` property.
  * @param {Function} [options.onError] Callback invoked when an update cycle
@@ -184,6 +194,7 @@ export function startPlanetarySystemPlotUpdater({
   planetName,
   intervalMs = 60 * 60 * 1000,
   renderOptions = {},
+  observer,
   output = process.stdout,
   onError = error =>
     console.error("Planetary-system plot update failed:", error),
@@ -212,8 +223,8 @@ export function startPlanetarySystemPlotUpdater({
   /**
    * @brief Fetches, renders, and conditionally writes one planetary-system update.
    * @details Creates an epoch string for the current cycle, fetches the
-   * planetary-system data, and renders the plot. If an error occurs, it is
-   * passed to `onError` and the updater is stopped.
+   * planetary-system data, and renders the plot. Errors are passed to `onError`;
+   * polling continues after an error unless stopped.
    */
   async function update() {
     if (stopped) return;
@@ -224,9 +235,13 @@ export function startPlanetarySystemPlotUpdater({
         .replace("T", " ")
         .replace(/\.\d{3}Z$/, "");
 
-      const data = await fetchPlanetarySystem(planet, epochUTC, false, probe);
-      probe?.recordTracking?.(data);
-      const plot = renderPlanetarySystem(data, { ...renderOptions, probe });
+      const data = await fetchPlanetarySystem(planet, epochUTC, false, probe, observer);
+      probe?.recordTracking?.({ ...data, observer });
+      const plot = renderPlanetarySystem(data, {
+        ...renderOptions,
+        observer,
+        probe,
+      });
       const grid = gridFingerprint(plot);
 
       if (previousGrid === undefined || grid !== previousGrid) {

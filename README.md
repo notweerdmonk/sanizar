@@ -53,15 +53,48 @@ node main.mjs -p jupiter
 Supported planet names are configured in `planetary-system-plot.mjs`.
 Names are case-insensitive.
 
+## Vantage point
+
+The plot vantage point is configurable. The default vantage is the Mount
+Everest reference site. Two explicit selection mechanisms are supported:
+
+- **Place name** via the Nominatim (OpenStreetMap) geocoding service:
+
+  ```sh
+  node src/main.mjs --vantage "Mount Everest"
+  # equivalent to
+  node src/main.mjs -v "Mount Everest"
+  ```
+
+- **Explicit geodetic observer coordinates** as `latitude,longitude,altitude`
+  (east-positive longitude, altitude in kilometers):
+
+  ```sh
+  node src/main.mjs --observer 27.9881,86.925,8.849
+  # equivalent to
+  node src/main.mjs -o 27.9881,86.925,8.849
+  ```
+
+When neither flag is supplied, the CLI prompts the user for a vantage point
+(place name or `latitude,longitude,altitude`) before fetching ephemeris data;
+an empty answer falls back to the Mount Everest reference.
+
+Plots are resolved topocentric (observer-relative) whenever an observer is
+configured, so the rendered positions reflect the selected vantage point.
+
 Press **Ctrl+C** to stop the updater.
 
 ## Plot modes
 
 - **Solar-system mode** displays a Sun-centered ecliptic XY projection in AU.
-  It uses Earth-centered and Mount Everest site-specific position data.
+  It uses Earth-centered and Mount Everest site-specific position data by
+  default, or observer-relative (topocentric) position data when a vantage
+  point is configured via `--vantage` or `--observer`.
 - **Planetary-system mode** displays a planet-centered ecliptic XY projection
   in kilometers, with the planet at the origin and supported satellites
-  plotted around it.
+  plotted around it. When a vantage point is configured, the plot metadata
+  records the observer alongside the projected coordinates; coordinates render
+  via the same normalized observer shape used by the solar-system plot.
 - Both modes show a legend and coordinate readout beside the plot. Objects
   sharing a grid cell are represented by `@`.
 
@@ -74,12 +107,18 @@ the panel.
 
 ## Project files
 
-- `src/horizons-planets.mjs` — requests ephemeris data from JPL Horizons.
-- `src/solar-system-plot.mjs` — renders the solar-system plot.
+- `src/horizons-planets.mjs` — requests ephemeris data from JPL Horizons;
+  supports configurable observer coordinates for site-centered queries.
+- `src/geocoding.mjs` — Nominatim geocoding helpers for vantage-point
+  resolution (`checkHealth`, `searchPlace`, `reverseGeocode`, `resolveVantage`).
+- `src/solar-system-plot.mjs` — renders the solar-system plot; supports
+  topocentric (observer-relative) scenes.
 - `src/planetary-system-plot.mjs` — defines supported planets and satellites,
   and renders planetary-system plots.
-- `src/plot-updater.mjs` — starts, refreshes, and stops the plot updaters.
-- `src/main.mjs` — command-line entry point and mode selection.
+- `src/plot-updater.mjs` — starts, refreshes, and stops the plot updaters;
+  forwards observer coordinates into fetch and render cycles.
+- `src/main.mjs` — command-line entry point and mode selection; resolves the
+  vantage point (`--vantage` / `--observer`) and prompts when none is given.
 
 ## Lint
 

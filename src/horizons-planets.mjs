@@ -59,7 +59,7 @@ const PLANETS = [
  * @details Longitude is east-positive, latitude is north-positive, and
  * altitude is in kilometers.
  */
-const EVEREST = {
+export const EVEREST = {
   longitudeEastDeg: 86.9250,
   latitudeDeg: 27.9881,
   altitudeKm: 8.849,
@@ -193,12 +193,14 @@ function parseStateVector(result, targetName) {
  * @brief Fetches a state vector from JPL Horizons.
  * @details Requests position and velocity components for a target relative to
  * the supplied center. When the center is `"coord@399"`, adds the geodetic
- * Mount Everest site coordinates to the request.
+ * observer site coordinates to the request.
  *
  * @param {string} targetId Horizons target identifier.
  * @param {string} targetName Target name used in errors.
  * @param {string} center Horizons center identifier.
  * @param {string} epochText Calendar epoch string formatted for Horizons.
+ * @param {Object} [observer] Observer geodetic coordinates used when the
+ * center is `"coord@399"`; defaults to the Mount Everest reference.
  * @returns {Promise<{
  *   positionKm: {x: number, y: number, z: number},
  *   velocityKmPerSec: {x: number, y: number, z: number}
@@ -206,7 +208,7 @@ function parseStateVector(result, targetName) {
  * @throws {Error} If the HTTP request fails, Horizons reports an error, or
  * the response cannot be parsed.
  */
-async function fetchVector(targetId, targetName, center, epochText) {
+async function fetchVector(targetId, targetName, center, epochText, observer = EVEREST) {
   const params = new URLSearchParams({
     format: "json",
     COMMAND: `'${targetId}'`,
@@ -222,10 +224,13 @@ async function fetchVector(targetId, targetName, center, epochText) {
   });
 
   if (center === "coord@399") {
+    const latitudeDeg = observer.latitudeDeg ?? observer.latitude;
+    const longitudeDeg = observer.longitudeEastDeg ?? observer.longitude;
+    const altitudeKm = observer.altitudeKm ?? 0;
     params.set("COORD_TYPE", "'GEODETIC'");
     params.set(
       "SITE_COORD",
-      `'${EVEREST.longitudeEastDeg},${EVEREST.latitudeDeg},${EVEREST.altitudeKm}'`,
+      `'${longitudeDeg},${latitudeDeg},${altitudeKm}'`,
     );
   }
 
@@ -248,7 +253,7 @@ async function fetchVector(targetId, targetName, center, epochText) {
 }
 
 /**
- * @brief Fetches geocentric and Mount Everest-centered vectors for the planets.
+ * @brief Fetches geocentric and observer-centered vectors for the planets.
  * @details Uses the supplied epoch, or the current time by default. Earth is
  * represented as the zero vector relative to Earth's center and is not
  * queried as a site-centered planet location.
@@ -256,6 +261,9 @@ async function fetchVector(targetId, targetName, center, epochText) {
  * @param {Object} [options={}] Fetch options.
  * @param {Date|string|number} [options.epoch=new Date()] Epoch for all
  * Horizons requests.
+ * @param {Object} [options.observer] Observer geodetic coordinates used for
+ * site-centered (`"coord@399"`) queries; defaults to the Mount Everest
+ * reference.
  * @param {Object} [options.probe] Probe sink used to record fetched API
  * vector results.
  * @returns {Promise<{
@@ -270,7 +278,7 @@ async function fetchVector(targetId, targetName, center, epochText) {
  * @throws {Error} If a Horizons request fails or its response cannot be
  * parsed.
  */
-export async function getPlanetVectors({ epoch = new Date(), probe } = {}) {
+export async function getPlanetVectors({ epoch = new Date(), observer = EVEREST, probe } = {}) {
   const epochUTC = formatHorizonsTime(epoch);
   const planets = [];
 
@@ -301,6 +309,7 @@ export async function getPlanetVectors({ epoch = new Date(), probe } = {}) {
 
     probe?.recordApi?.({
       epochUTC,
+      observer,
       targetId: planet.id,
       name: planet.name,
       positionKm: geocentric.positionKm,
@@ -312,10 +321,12 @@ export async function getPlanetVectors({ epoch = new Date(), probe } = {}) {
       planet.name,
       "coord@399",
       epochUTC,
+      observer,
     );
 
     probe?.recordApi?.({
       epochUTC,
+      observer,
       targetId: planet.id,
       name: planet.name,
       positionKm: fromEverest.positionKm,
@@ -337,7 +348,7 @@ export async function getPlanetVectors({ epoch = new Date(), probe } = {}) {
       position: "km",
       velocity: "km/s",
     },
-    observer: EVEREST,
+    observer,
     planets,
   };
 }
@@ -407,6 +418,8 @@ export async function fetchSatelliteVector(moon, planet, epochUTC) {
  * concurrently; otherwise, fetch them one at a time.
  * @param {Object} [probe] Probe sink used to record fetched satellite API
  * results.
+ * @param {Object} [observer] Observer coordinates associated with the design
+ * satellite results, used for probe result identity keys.
  * @returns {Promise<{
  *   planet: Object,
  *   epochUTC: string,
@@ -415,7 +428,7 @@ export async function fetchSatelliteVector(moon, planet, epochUTC) {
  * @throws {Error} If any satellite request fails or its response cannot be
  * parsed.
  */
-export async function fetchPlanetarySystem(planet, epochUTC, do_async = false, probe) {
+export async function fetchPlanetarySystem(planet, epochUTC, do_async = false, probe, observer) {
   let moons = [];
 
   if (do_async === true) {
@@ -428,6 +441,7 @@ export async function fetchPlanetarySystem(planet, epochUTC, do_async = false, p
 
         probe?.recordApi?.({
           epochUTC,
+          observer,
           targetId: moon.id,
           name: moon.name,
           positionKm,
@@ -447,6 +461,7 @@ export async function fetchPlanetarySystem(planet, epochUTC, do_async = false, p
 
       probe?.recordApi?.({
         epochUTC,
+        observer,
         targetId: moon.id,
         name: moon.name,
         positionKm,
