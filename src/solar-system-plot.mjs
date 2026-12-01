@@ -31,6 +31,8 @@
  * @see https://ssd-api.jpl.nasa.gov/doc/horizons.html
  */
 
+import { EVEREST } from "./horizons-planets.mjs";
+
 /** @brief JPL Horizons API endpoint used to retrieve ephemerides. */
 const HORIZONS_API = "https://ssd.jpl.nasa.gov/api/horizons.api";
 
@@ -120,17 +122,19 @@ function parseHorizonsState(result, name) {
  * @param {string} targetId Horizons target identifier.
  * @param {string} name Object name, used in error messages.
  * @param {string} epochUTC Calendar epoch string passed to Horizons.
- * @returns {Promise<{positionKm: {x: number, y: number, z: number}, velocityKmPerSec: {x: number, y: number, z: number}}}>} The geocentric position and velocity.
+ * @param {Object} [observer] Observer geodetic coordinates used to request a
+ * site-centered (topocentric) vector; defaults to the Mount Everest reference.
+ * @returns {Promise<{positionKm: {x: number, y: number, z: number}, velocityKmPerSec: {x: number, y: number, z: number}}}>} The geocentric position and velocity, or the observer-relative position and velocity when an observer is supplied.
  * @throws {Error} If the HTTP request fails, Horizons returns an error, or its
  * response cannot be parsed.
  */
-async function fetchGeocentricPosition(targetId, name, epochUTC) {
+async function fetchGeocentricPosition(targetId, name, epochUTC, observer = EVEREST) {
   const params = new URLSearchParams({
     format: "json",
     COMMAND: `'${targetId}'`,
     MAKE_EPHEM: "'YES'",
     EPHEM_TYPE: "'VECTORS'",
-    CENTER: "'500@399'",
+    CENTER: observer ? "'coord@399'" : "'500@399'",
     TLIST: `'${epochUTC}'`,
     TLIST_TYPE: "'CAL'",
     VEC_TABLE: "'2'",
@@ -138,6 +142,17 @@ async function fetchGeocentricPosition(targetId, name, epochUTC) {
     OUT_UNITS: "'KM-S'",
     REF_PLANE: "'FRAME'",
   });
+
+  if (observer) {
+    const latitudeDeg = observer.latitudeDeg ?? observer.latitude;
+    const longitudeDeg = observer.longitudeEastDeg ?? observer.longitude;
+    const altitudeKm = observer.altitudeKm ?? 0;
+    params.set("COORD_TYPE", "'GEODETIC'");
+    params.set(
+      "SITE_COORD",
+      `'${longitudeDeg},${latitudeDeg},${altitudeKm}'`,
+    );
+  }
 
   const response = await fetch(`${HORIZONS_API}?${params}`);
   if (!response.ok) {
@@ -213,19 +228,24 @@ function toEclipticVelocity(vectorKmPerSec) {
 /**
  * @brief Builds a Sun-centered scene for plotting the solar system.
  *
- * Retrieves planetary position vectors, converts the geocentric positions
- * into Sun-centered ecliptic XY coordinates, and returns them in the shared
- * scene format. Coordinates are expressed in astronomical units (AU), with
- * the Sun at the origin. The scene epoch corresponds to the ephemeris data
- * used for the calculation.
+ * Retrieves planetary position vectors, converts the observer-relative
+ * positions into Sun-relative ecliptic XY coordinates, and returns them in
+ * the shared scene format. Coordinates are expressed in astronomical units
+ * (AU), with the Sun at the origin. The scene epoch corresponds to the
+ * ephemeris data used for the calculation. When an observer is supplied, the
+ * positions are resolved topocentric (relative to the observer) before being
+ * expressed in the Sun-relative scene frame.
  *
- * @return {Object} Solar-system scene with `title`, `units`, `epoch`, and
- *                  `objects` fields. Each object contains `id`, `name`,
- *                  `label`, `x`, `y`, and `velocityAU`.
+ * @param {Object} horizonsData Data returned by `getPlanetVectors()`.
+ * @param {Object} [observer] Observer geodetic coordinates used to resolve
+ * topocentric positions; defaults to the Mount Everest reference.
+ * @return {Object} Solar-system scene with `title`, `units`, `epoch`,
+ *                  `observer`, and `objects` fields. Each object contains `id`,
+ *                  `name`, `label`, `x`, `y`, and `velocityAU`.
  *
  * @throws {Error} If ephemeris data cannot be retrieved or processed.
  */
-export async function getSolarSystemScene(horizonsData) {
+export async function getSolarSystemScene(horizonsData, observer = EVEREST) {
   if (!horizonsData?.epochUTC || !Array.isArray(horizonsData.planets)) {
     throw new TypeError("Expected the object returned by getPlanetVectors()");
   }
@@ -234,8 +254,8 @@ export async function getSolarSystemScene(horizonsData) {
 
   // Fetch both at the exact epoch used for the planet vectors.
   const [sunState, plutoState] = await Promise.all([
-    fetchGeocentricPosition("10", "Sun", epochUTC),
-    fetchGeocentricPosition("999", "Pluto", epochUTC),
+    fetchGeocentricPosition("10", "Sun", epochUTC, observer),
+    fetchGeocentricPosition("999", "Pluto", epochUTC, observer),
   ]);
 
   const objects = [{
@@ -247,17 +267,17 @@ export async function getSolarSystemScene(horizonsData) {
   }];
 
   for (const planet of horizonsData.planets) {
-    const planetGeo = planet.geocentric;
-    if (!planetGeo) {
+    const planetVector = planet.fromEverest ?? planet.geocentric;
+    if (!planetVector) {
       throw new Error(`Missing geocentric position for ${planet.name}`);
     }
 
-    // Convert Earth-relative vectors to Sun-relative vectors, then to ecliptic AU.
+    // Convert observer-relative vectors to Sun-relative vectors, then to ecliptic AU.
     const positionAU = toEclipticXY(
-      subtract(planetGeo.positionKm, sunState.positionKm),
+      subtract(planetVector.positionKm, sunState.positionKm),
     );
     const velocityAU = toEclipticVelocity(
-      subtract(planetGeo.velocityKmPerSec, sunState.velocityKmPerSec),
+      subtract(planetVector.velocityKmPerSec, sunState.velocityKmPerSec),
     );
 
     objects.push({
@@ -289,6 +309,7 @@ export async function getSolarSystemScene(horizonsData) {
     title: "Solar system",
     units: "AU",
     epoch: epochUTC,
+    observer,
     objects,
   };
 }
@@ -311,6 +332,8 @@ export async function getSolarSystemScene(horizonsData) {
  * legend and coordinate readout are wrapped to fit this width.
  * @param {number} [options.colsPerRow=2] Horizontal character columns per
  * vertical plot row, used for aspect-ratio correction.
+ * @param {Object} [options.observer] Observer geodetic coordinates used to
+ * build the topocentric scene; defaults to the Mount Everest reference.
  * @param {Object} [options.probe] Probe sink used to record plotted
  * coordinates.
  * @returns {Promise<string>} The formatted ASCII plot and information panel.
@@ -378,6 +401,7 @@ export async function renderSolarSystemAscii(
     height = 46,
     panelWidth = 58,
     colsPerRow = 2,
+    observer = EVEREST,
     probe,
   } = {},
 ) {
@@ -393,9 +417,15 @@ export async function renderSolarSystemAscii(
     throw new RangeError("colsPerRow must be a positive number");
   }
 
+  const displayObserver = {
+    latitude: observer?.latitude ?? observer?.latitudeDeg ?? 0,
+    longitude: observer?.longitude ?? observer?.longitudeEastDeg ?? 0,
+    altitudeKm: observer?.altitudeKm ?? 0,
+  };
+
   const epochUTC = horizonsData.epochUTC;
 
-  const scene = await getSolarSystemScene(horizonsData);
+  const scene = await getSolarSystemScene(horizonsData, observer);
   const objects = scene.objects.map(({ name, label, x, y }) => ({
     name,
     marker: label,
@@ -405,6 +435,7 @@ export async function renderSolarSystemAscii(
   for (const object of objects) {
     probe?.recordPlotted?.({
       epochUTC,
+      observer: displayObserver,
       name: object.name,
       marker: object.marker,
       positionAU: { x: object.positionAU.x, y: object.positionAU.y },
@@ -479,6 +510,11 @@ export async function renderSolarSystemAscii(
   const positionReadout = [
     "Projected coordinates (AU)",
     `Epoch: ${epochUTC} UTC`,
+    ...(observer
+      ? [
+        `Observer: ${displayObserver.latitude}, ${displayObserver.longitude}, ${displayObserver.altitudeKm} km`,
+      ]
+      : []),
     ...plotted,
     "",
     `Scale: ${auPerRow.toFixed(2)} AU per row`,
