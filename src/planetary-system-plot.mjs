@@ -21,6 +21,8 @@
  * SOFTWARE.
 */
 
+import { EVEREST } from "./horizons-planets.mjs";
+
 /**
  * @file planetary-system-plot.mjs
  * @brief Planet definitions and ASCII rendering for planetary systems.
@@ -232,6 +234,8 @@ export function trackPlanetarySystem(
  * legend and coordinate readout are wrapped to fit this width.
  * @param {number} [options.colsPerRow=2] Horizontal character columns per
  * vertical plot row, used to correct for terminal character proportions.
+ * @param {Object} [options.observer] Observer geodetic coordinates recorded
+ * with plotted-coordinate metadata; defaults to the Mount Everest reference.
  * @param {Object} [options.probe] Probe sink used to record plotted
  * coordinates.
  * @returns {string} The formatted ASCII plot and information panel.
@@ -296,6 +300,7 @@ export function renderPlanetarySystem(
     height = 46,
     panelWidth = 58,
     colsPerRow = 2,
+    observer = EVEREST,
     probe,
   } = {},
 ) {
@@ -310,6 +315,12 @@ export function renderPlanetarySystem(
   if (!Number.isFinite(colsPerRow) || colsPerRow <= 0) {
     throw new RangeError("colsPerRow must be a positive number");
   }
+
+  const displayObserver = {
+    latitude: observer?.latitude ?? observer?.latitudeDeg ?? 0,
+    longitude: observer?.longitude ?? observer?.longitudeEastDeg ?? 0,
+    altitudeKm: observer?.altitudeKm ?? 0,
+  };
 
   const centerX = Math.floor(width / 2);
   const centerY = Math.floor(height / 2);
@@ -358,6 +369,7 @@ export function renderPlanetarySystem(
 
     probe?.recordPlotted?.({
       epochUTC: data.epochUTC,
+      observer: displayObserver,
       name: object.name,
       marker: object.marker,
       positionKm: { x: object.positionKm.x, y: object.positionKm.y },
@@ -383,6 +395,11 @@ export function renderPlanetarySystem(
   const positionReadout = [
     "Projected ecliptic coordinates (km)",
     `Epoch: ${data.epochUTC} UTC`,
+    ...(observer
+      ? [
+        `Observer: ${displayObserver.latitude}, ${displayObserver.longitude}, ${displayObserver.altitudeKm} km`,
+      ]
+      : []),
     ...data.objects.map(object =>
       `${object.marker} ${object.name.padEnd(10)} `
       + `x=${object.positionKm.x.toFixed(0)} km,\t`
