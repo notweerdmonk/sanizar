@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sanizar</title>
+  <style>
+    :root {
+      --background: #000000;
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      /*background: #0b1020;*/
+      background: var(--background);
+      color: #e5e7eb;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      width: 100%;
+      min-height: 100vh;
+      margin: 0;
+      padding: 10px;
+    }
+
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 12px;
+      margin: 0;
+    }
+
+    label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.9rem;
+    }
+
+    input, select, button {
+      /*min-height: 40px;*/
+      padding: 8px 10px;
+      border: 1px solid #46516a;
+      border-radius: 6px;
+      /*background: #151d32;*/
+      background: var(--background);
+      color: inherit;
+      font: inherit;
+    }
+
+    button { cursor: pointer; }
+    button:hover { background: #202c47; }
+
+    #status {
+      display: flex;
+      flex-direction: column;
+      min-height: 1.5em;
+      margin: 10px 0;
+      color: #aeb9ce;
+    }
+
+    #status.error { color: #fca5a5; }
+
+    .plot-wrap {
+      position: relative; /* add this */
+      margin-top: 8px;
+      width: 100%;
+      height: calc(100vh - 120px);
+      min-height: 320px;
+      overflow: hidden;
+      border: 1px solid #29334a;
+      border-radius: 10px;
+      /*background: #080d19;*/
+      background: var(--background);
+    }
+
+    #plot {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #ascii-plot,
+    #plot-placeholder {
+      width: 100%;
+      height: 100%;
+    }
+
+    #plot[hidden],
+    #ascii-plot[hidden],
+    #plot-placeholder[hidden] {
+      display: none !important;
+    }
+
+    #plot {
+      display: block;
+    }
+
+    #ascii-plot {
+      overflow: auto;
+      margin: 0;
+      padding: 16px;
+      color: #e5e7eb;
+      background: #080d19;
+      font: 12px/1.25 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    #plot-placeholder {
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      color: #aeb9ce;
+      text-align: center;
+    }
+
+    #zoom-controls {
+      padding: 50px 20px 50px 50px;
+      position: absolute;
+      top: 50%;
+      right: 0;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      opacity: 0;
+      transition: opacity 150ms ease;
+      /*pointer-events: none;*/
+      z-index: 10;
+    }
+
+    #zoom-controls:hover {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #zoom-controls button {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    button#reset-zoom {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .axis { stroke: #58647a; stroke-width: 1; }
+    .body-dot { fill: #7dd3fc; }
+    .body-dot.sun { fill: #facc15; }
+    .body-label {
+      fill: #e5e7eb;
+      font-size: 12px;
+      paint-order: stroke;
+      stroke: #080d19;
+      stroke-width: 3px;
+      stroke-linejoin: round;
+    }
+
+    .caption {
+      margin-top: 16px;
+      color: #aeb9ce;
+      font-size: 0.9rem;
+    }
+
+    @media (max-height: 500px) {
+      .plot-wrap { height: 65vh; }
+    }
+  </style>
+</head>
+<body>
+  <nav>
+  <h1>sanizar</h1>
+
+  <div class="controls">
+    <label>
+      View
+      <select id="mode">
+        <option value="solar">Solar system</option>
+        <option value="planet">Planetary system</option>
+      </select>
+    </label>
+
+    <label>
+      Planet / system
+      <select id="name">
+        <option value="mercury">Mercury</option>
+        <option value="venus">Venus</option>
+        <option value="earth">Earth</option>
+        <option value="mars">Mars</option>
+        <option value="jupiter">Jupiter</option>
+        <option value="saturn" selected>Saturn</option>
+        <option value="uranus">Uranus</option>
+        <option value="neptune">Neptune</option>
+        <option value="Pluto">Pluto</option>
+      </select>
+    </label>
+
+
+    <label>
+      Render
+      <select id="render">
+        <option value="ascii" selected>ASCII</option>
+        <option value="plot">Plot (SVG)</option>
+      </select>
+    </label>
+
+    <label>
+      Vantage / observer
+      <input id="vantage" type="text" placeholder="e.g. Mount Everest or 27.9881,86.925,8.849" />
+    </label>
+
+    <button id="load" type="button">Load</button>
+    <button id="download" type="button" disabled>Download</button>
+  </div>
+
+  <div id="status" role="status">
+    <span id="status-text">
+      Ready
+    </span>
+    <span id="status-timestamp">
+    </span>
+  </div>
+
+  </nav>
+
+  <div class="plot-wrap">
+    <div id="plot-placeholder">Choose a view, then select “Load plot”.</div>
+    <pre id="ascii-plot" hidden></pre>
+    <svg id="plot" role="img" aria-label="Planetary system plot" hidden></svg>
+    <div id="zoom-controls">
+      <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+      <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+      <button id="reset-zoom" type="button">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 21 21" fill="none" stroke="currentColor"><g fill="none" fill-rule="evenodd" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5a5 5 0 1 0 1.057-3.074"/><path d="M4.5 1.5v4h4m9 12l-5.379-5.379"/></g></svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="caption" class="caption"></div>
+
+  <script type="module">
+    const svg = document.querySelector("#plot");
+    const asciiPlot = document.querySelector("#ascii-plot");
+    const placeholder = document.querySelector("#plot-placeholder");
+    const status = document.querySelector("#status");
+    const statusText = document.querySelector("#status-text");
+    const statusTimestamp = document.querySelector("#status-timestamp");
+    const caption = document.querySelector("#caption");
+    const modeInput = document.querySelector("#mode");
+    const nameInput = document.querySelector("#name");
+    const renderInput = document.querySelector("#render");
+    const vantageInput = document.querySelector("#vantage");
+    const loadButton = document.querySelector("#load");
+    const downloadButton = document.querySelector("#download");
+    const zoomInButton = document.querySelector("#zoom-in");
+    const zoomOutButton = document.querySelector("#zoom-out");
+    const resetZoomButton = document.querySelector("#reset-zoom");
+
+    const NS = "http://www.w3.org/2000/svg";
+    const PADDING = 48;
+    let currentScene = null;
+    let lastVantageLabel = "";
+    let zoom = { scale: 1, x: 0, y: 0 };
+    let zoomLayer = null;
+    let lastContentBounds = null;
+    let lastViewportWidth = 800;
+    let lastViewportHeight = 600;
+
+    const MIN_ZOOM_SCALE = 0.2;
+    const MAX_ZOOM_SCALE = 10;
+    const FIT_SCALE = 1;
+    const ZOOM_STEP = 1.25;
+
+    const REFRESH_INTERVAL_MS = 60_000;
+    let refreshTimer = null;
+    let requestInFlight = false;
+
+    function element(tag, attrs = {}, text = "") {
+      const node = document.createElementNS(NS, tag);
+      for (const [key, value] of Object.entries(attrs)) {
+        node.setAttribute(key, String(value));
+      }
+      if (text) node.textContent = text;
+      return node;
+    }
+
+    const clampZoom = value => Math.min(Math.max(value, MIN_ZOOM_SCALE), MAX_ZOOM_SCALE);
+
+    function applyZoomTransform(layer) {
+      layer.setAttribute("transform", `translate(${zoom.x} ${zoom.y}) scale(${zoom.scale})`);
+    }
+
+    function zoomOutCandidate(factor) {
+      let newScale = clampZoom(zoom.scale * factor);
+      newScale = Math.max(newScale, FIT_SCALE);
+      if (newScale > zoom.scale) newScale = zoom.scale;
+      return newScale;
+    }
+
+    function recenterZoomOnContent(prevScale) {
+      if (!lastContentBounds) return;
+      const anchorX = (lastContentBounds.minX + lastContentBounds.maxX) / 2;
+      const anchorY = (lastContentBounds.minY + lastContentBounds.maxY) / 2;
+      zoom.x += anchorX * (prevScale - zoom.scale);
+      zoom.y += anchorY * (prevScale - zoom.scale);
+    }
+
+    function clampPan() {
+      if (!lastContentBounds) return;
+      const margin = PADDING;
+      const minX = margin - zoom.scale * lastContentBounds.maxX;
+      const maxX = lastViewportWidth - margin - zoom.scale * lastContentBounds.minX;
+      zoom.x = Math.min(Math.max(zoom.x, minX), maxX);
+      const minY = margin - zoom.scale * lastContentBounds.maxY;
+      const maxY = lastViewportHeight - margin - zoom.scale * lastContentBounds.minY;
+      zoom.y = Math.min(Math.max(zoom.y, minY), maxY);
+    }
+
+    function commitZoomScale(newScale) {
+      const prevScale = zoom.scale;
+      zoom.scale = newScale;
+      if (zoom.scale !== prevScale) {
+        recenterZoomOnContent(prevScale);
+        clampPan();
+        if (zoomLayer) applyZoomTransform(zoomLayer);
+      }
+    }
+
+    function redrawPlot() {
+      if (currentScene && !svg.hidden) {
+        drawScene(currentScene);
+      }
+    }
+
+    function showPlaceholder(message) {
+      currentScene = null;
+      placeholder.textContent = message;
+      placeholder.hidden = false;
+      asciiPlot.hidden = true;
+      svg.setAttribute("hidden", "");
+      caption.textContent = "";
+      downloadButton.disabled = true;
+    }
+
+    function showAscii(scene) {
+      currentScene = scene;
+      placeholder.hidden = true;
+      svg.setAttribute("hidden", "");
+      asciiPlot.hidden = false;
+      asciiPlot.textContent = scene.text || "";
+      statusText.textContent = scene.title || "Plot";
+      status.classList.remove("error");
+      caption.textContent = [
+        scene.units ? `Units: ${scene.units}` : "",
+        scene.epoch ? `Epoch: ${scene.epoch}` : ""
+      ].filter(Boolean).join(" · ");
+      downloadButton.disabled = false;
+    }
+
+    function drawScene(scene) {
+      if (!scene || !Array.isArray(scene.objects) || scene.objects.length === 0) {
+        throw new Error("The API returned no plot objects.");
+      }
+
+      console.log(scene);
+      const objects = scene.objects.filter(
+        o => Number.isFinite(Number(o.x)) && Number.isFinite(Number(o.y))
+      );
+
+      if (objects.length === 0) {
+        throw new Error("The API returned no objects with numeric x/y coordinates.");
+      }
+
+      // Measure the visible plot so the SVG uses its full available width and height.
+      const bounds = svg.parentElement.getBoundingClientRect();
+      const width = Math.max(bounds.width - 2, 320);
+      const height = Math.max(bounds.height - 2, 240);
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+      const xs = objects.map(o => Number(o.x));
+      const ys = objects.map(o => Number(o.y));
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      const centerX = (minX + maxX) / 2;
+      const centerY = (minY + maxY) / 2;
+
+      const rangeX = Math.max(maxX - minX, 1e-9);
+      const rangeY = Math.max(maxY - minY, 1e-9);
+
+      const scale = Math.min(
+        (width - PADDING * 2) / rangeX,
+        (height - PADDING * 2) / rangeY
+      );
+
+      lastViewportWidth = width;
+      lastViewportHeight = height;
+
+      const toScreenX = x => width / 2 + (Number(x) - centerX) * scale;
+      const toScreenY = y => height / 2 - (Number(y) - centerY) * scale;
+
+      // Content bounds in screen (viewBox) coordinates: layer children are
+      // positioned in screen space, so the zoom overflow logic must use the
+      // on-screen extents of the plotted objects (Task 28 / Sub-quantum 9.10.1).
+      const screenXs = xs.map(x => toScreenX(x));
+      const screenYs = ys.map(y => toScreenY(y));
+      lastContentBounds = {
+        minX: Math.min(...screenXs),
+        maxX: Math.max(...screenXs),
+        minY: Math.min(...screenYs),
+        maxY: Math.max(...screenYs)
+      };
+
+      svg.replaceChildren();
+      svg.setAttribute("aria-label", scene.title || "Planetary system plot");
+
+      const originX = toScreenX(0);
+      const originY = toScreenY(0);
+
+      const layer = document.createElementNS(NS, "g");
+      svg.append(layer);
+      zoomLayer = layer;
+
+      if (originX >= 0 && originX <= width) {
+        layer.append(element("line", {
+          x1: originX, y1: 0, x2: originX, y2: height, class: "axis"
+        }));
+      }
+
+      if (originY >= 0 && originY <= height) {
+        layer.append(element("line", {
+          x1: 0, y1: originY, x2: width, y2: originY, class: "axis"
+        }));
+      }
+
+      for (const body of objects) {
+        const x = toScreenX(body.x);
+        const y = toScreenY(body.y);
+        const label = body.name || body.label || body.id || "Object";
+
+        const isPrimary = body.label === "P";
+        const group = element("g", {
+          "aria-label": `${label}: x ${body.x}, y ${body.y}`
+        });
+
+        group.append(element("circle", {
+          cx: x,
+          cy: y,
+          r: isPrimary ? 9 : 6,
+          fill: isPrimary ? "#facc15" : "#7dd3fc",
+          stroke: "#ffffff",
+          "stroke-width": 1
+        }));
+
+        group.append(element("text", {
+          x: x + 11,
+          y: y - 8,
+          fill: "#ffffff",
+          stroke: "#000000",
+          "stroke-width": 3,
+          "paint-order": "stroke",
+          "stroke-linejoin": "round",
+          "font-size": 14
+        }, label));
+
+        layer.append(group);
+      }
+
+      applyZoomTransform(layer);
+
+      currentScene = scene;
+      placeholder.hidden = true;
+      asciiPlot.hidden = true;
+      svg.removeAttribute("hidden");
+      statusText.textContent = scene.title || "System plot";
+      status.classList.remove("error");
+      caption.textContent = [
+        scene.units ? `Units: ${scene.units}` : "",
+        scene.epoch ? `Epoch: ${scene.epoch}` : ""
+      ].filter(Boolean).join(" · ");
+      downloadButton.disabled = false;
+
+      console.log("SVG render check:", {
+        hidden: svg.hidden,
+        size: svg.getBoundingClientRect().toJSON(),
+        circles: svg.querySelectorAll("circle").length,
+        viewBox: svg.getAttribute("viewBox")
+      });
+    }
+
+    function startAutoRefresh() {
+      if (refreshTimer !== null) return;
+
+      refreshTimer = window.setInterval(() => {
+        if (document.visibilityState === "visible") {
+          void loadPlot({ automatic: true });
+        }
+      }, REFRESH_INTERVAL_MS);
+    }
+
+    async function loadPlot({ automatic = false } = {}) {
+      if (requestInFlight) return;
+      requestInFlight = true;
+
+      if (!automatic) {
+        statusText.textContent = "Loading…";
+        status.classList.remove("error");
+        showPlaceholder("Loading…");
+      }
+
+      const params = new URLSearchParams({ mode: modeInput.value, render: renderInput.value });
+      const name = nameInput.value.trim();
+      const raw = (vantageInput.value || "").trim();
+
+      if (/^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/.test(raw)) {
+        lastVantageLabel = `Observer: ${raw}`;
+        params.set("observer", raw);
+      } else if (raw) {
+        lastVantageLabel = `Vantage: ${raw}`;
+      }
+
+      if (modeInput.value === "planet" && name) {
+        params.set("name", name);
+      }
+
+      try {
+        const response = await fetch(`/api/plot?${params}`, {
+          cache: "no-store",
+          headers: { Accept: "application/json" }
+        });
+
+        if (!response.ok) {
+          const body = await response.json().catch(() => ({}));
+          throw new Error(body.error || `API request failed (${response.status}).`);
+        }
+
+        const scene = await response.json();
+
+        if (scene.kind === "ascii") {
+          showAscii(scene);
+        } else {
+          placeholder.hidden = true;
+          asciiPlot.hidden = true;
+          svg.removeAttribute("hidden");
+          if (!currentScene || currentScene.title !== scene.title) {
+            zoom = { scale: 1, x: 0, y: 0 };
+          }
+          drawScene(scene);
+        }
+
+        const updated = new Date().toLocaleTimeString();
+        statusText.textContent = `${scene.title || "Plot"}`;
+        statusTimestamp.textContent = `Updated ${updated}`;
+        status.classList.remove("error");
+        startAutoRefresh();
+      } catch (error) {
+        if (automatic) {
+          statusText.textContent = "Refresh failed";
+          console.log(`${error.message || "Could not load plot."}`);
+          status.classList.add("error");
+        } else {
+          showPlaceholder(error.message || "Could not load the plot.");
+          statusText.textContent = "Could not load";
+          status.classList.add("error");
+        }
+        console.error("Plot rendering failed:", error);
+      } finally {
+        requestInFlight = false;
+      }
+    }
+
+    function createAsciiSvgNode(scene) {
+      const fontSize = 12;
+      const charWidth = 0.6 * fontSize;
+      const lineHeight = 1.25 * fontSize;
+      const padX = 16;
+      const padY = 16;
+
+      const headerLines = [
+        scene.title || "",
+        scene.epoch || "",
+        lastVantageLabel || "",
+        scene.units || ""
+      ].filter(line => line.trim() !== "");
+
+      const asciiLines = String(scene.text ?? "")
+        .split("\n")
+        .filter(line => line.trim() !== "");
+
+      const lines = [...headerLines, ...asciiLines];
+      const maxLineLength = lines.reduce((max, line) => Math.max(max, line.length), 0);
+      const width = (maxLineLength * charWidth) + (padX * 2);
+      const height = (lines.length * lineHeight) + (padY * 2);
+
+      const svgNode = document.createElementNS(NS, "svg");
+      svgNode.setAttribute("xmlns", NS);
+      svgNode.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+      const bgRect = document.createElementNS(NS, "rect");
+      bgRect.setAttribute("x", 0);
+      bgRect.setAttribute("y", 0);
+      bgRect.setAttribute("width", String(width));
+      bgRect.setAttribute("height", String(height));
+      bgRect.setAttribute("fill", "#000000");
+      svgNode.append(bgRect);
+
+      for (let i = 0; i < lines.length; i++) {
+        const textNode = document.createElementNS(NS, "text");
+        textNode.setAttribute("x", padX);
+        textNode.setAttribute("y", padY + (i * lineHeight) + fontSize);
+        textNode.setAttribute("font-family", "ui-monospace, SFMono-Regular, Consolas, monospace");
+        textNode.setAttribute("font-size", String(fontSize));
+        textNode.setAttribute("fill", "#e5e7eb");
+        textNode.textContent = lines[i];
+        svgNode.append(textNode);
+      }
+
+      return svgNode;
+    }
+
+    function downloadAsciiScene(scene) {
+      const svgNode = createAsciiSvgNode(scene);
+      const blob = new Blob(
+        [new XMLSerializer().serializeToString(svgNode)],
+        { type: "image/svg+xml;charset=utf-8" }
+      );
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = `sanizar-${modeInput.value}-ascii.svg`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    loadButton.addEventListener("click", () => loadPlot());
+
+    modeInput.addEventListener("change", () => {
+      nameInput.disabled = modeInput.value !== "planet";
+    });
+
+    downloadButton.addEventListener("click", () => {
+      if (!currentScene) return;
+
+      if (currentScene.kind === "ascii") {
+        downloadAsciiScene(currentScene);
+        return;
+      }
+
+      const copy = svg.cloneNode(true);
+      copy.setAttribute("xmlns", NS);
+      const copyViewBoxParts = (copy.getAttribute("viewBox") || "").trim().split(/\s+/);
+      if (copyViewBoxParts.length === 4) {
+        const copyBgRect = document.createElementNS(NS, "rect");
+        copyBgRect.setAttribute("x", copyViewBoxParts[0]);
+        copyBgRect.setAttribute("y", copyViewBoxParts[1]);
+        copyBgRect.setAttribute("width", copyViewBoxParts[2]);
+        copyBgRect.setAttribute("height", copyViewBoxParts[3]);
+        copyBgRect.setAttribute("fill", "#000000");
+        copy.insertBefore(copyBgRect, copy.firstChild);
+      }
+
+      const blob = new Blob(
+        [new XMLSerializer().serializeToString(copy)],
+        { type: "image/svg+xml;charset=utf-8" }
+      );
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = "planetary-system-plot.svg";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    svg.addEventListener("wheel", event => {
+      event.preventDefault();
+      const factor = Math.exp(-event.deltaY * 0.001);
+      let newScale = factor < 1 ? zoomOutCandidate(factor) : clampZoom(zoom.scale * factor);
+      commitZoomScale(newScale);
+    }, { passive: false });
+
+    let panDrag = null;
+    svg.addEventListener("pointerdown", event => {
+      if (event.pointerId === undefined || event.pointerId === null) return;
+      panDrag = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        baseX: zoom.x,
+        baseY: zoom.y
+      };
+      try {
+        svg.setPointerCapture(event.pointerId);
+      } catch {
+        // Pointer capture is best-effort; drag still works without it.
+      }
+    });
+    svg.addEventListener("pointermove", event => {
+      if (!panDrag || event.pointerId !== panDrag.pointerId) return;
+      zoom.x = panDrag.baseX + (event.clientX - panDrag.startX);
+      zoom.y = panDrag.baseY + (event.clientY - panDrag.startY);
+      clampPan();
+      if (zoomLayer) applyZoomTransform(zoomLayer);
+    });
+    svg.addEventListener("pointerup", event => {
+      if (panDrag && event.pointerId === panDrag.pointerId) panDrag = null;
+    });
+    svg.addEventListener("pointercancel", event => {
+      if (panDrag && event.pointerId === panDrag.pointerId) panDrag = null;
+    });
+
+    zoomInButton.addEventListener("click", () => {
+      commitZoomScale(clampZoom(zoom.scale * ZOOM_STEP));
+    });
+    zoomOutButton.addEventListener("click", () => {
+      commitZoomScale(zoomOutCandidate(1 / ZOOM_STEP));
+    });
+    resetZoomButton.addEventListener("click", () => {
+      zoom = { scale: 1, x: 0, y: 0 };
+      redrawPlot();
+    });
+
+    window.addEventListener("resize", () => {
+      if (currentScene && !svg.hidden) drawScene(currentScene);
+    });
+
+    nameInput.disabled = modeInput.value !== "planet";
+  </script>
+</body>
+</html>

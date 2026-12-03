@@ -13,7 +13,8 @@
     "planet": "node ./src/main.mjs --planet",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "check-tty": "node -p \"process.stdout.isTTY\""
+    "check-tty": "node -p \"process.stdout.isTTY\"",
+    "serve": "node ./src/server.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
