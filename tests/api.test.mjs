@@ -66,6 +66,16 @@ test("GET / serves the SPA with zoom controls", async () => {
   assert.match(html, /id="reset-zoom"/);
 });
 
+test("served HTML includes ASCII SVG whitespace and download naming", async () => {
+  const res = await fetch(BASE);
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /xml:space/);
+  assert.match(html, /white-space/);
+  assert.match(html, /sanizar-solar-system/);
+  assert.match(html, /sanizar-planet-/);
+});
+
 test("GET /api/plot solar plot renders", async () => {
   const res = await fetch(`${BASE}/api/plot?mode=solar&render=plot`);
   assert.equal(res.status, 200);
