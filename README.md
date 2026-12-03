@@ -85,11 +85,14 @@ explicit coordinates take precedence when parsed as a coordinate triple. The
 The **Download** button exports the current plot:
 
 - **Plot (SVG) mode:** downloads the rendered SVG (serialized from the live SVG
-  plot view).
+  plot view) as `sanizar-solar-system-plot.svg` or
+  `sanizar-planet-<planet>-plot.svg`.
 - **ASCII mode:** converts the ASCII plot text into an SVG document on the fly
   (text elements only — no image paths; monospace; computed viewBox; header lines
-  for title, epoch, vantage/observer, and units precede the ASCII body) and
-  downloads it as `sanizar-<mode>-ascii.svg` (e.g., `sanizar-solar-ascii.svg`).
+  for title, epoch, vantage/observer, and units precede the ASCII body; whitespace
+  is preserved via `xml:space="preserve"` and non-breaking spaces so the art's
+  alignment is retained) and downloads it as `sanizar-solar-system-ascii.svg` or
+  `sanizar-planet-<planet>-ascii.svg` (planet name lowercased, spaces → hyphens).
 Both downloaded SVG documents (the plot SVG and the ASCII SVG) include a black
 background rectangle (a `<rect>` sized from the SVG viewBox, `fill="#000000"`),
 so they render with a black background in any viewer.
