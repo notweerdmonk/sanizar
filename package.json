@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "check-tty": "node -p \"process.stdout.isTTY\"",
-    "serve": "node ./src/server.mjs"
+    "serve": "node ./src/server.mjs",
+    "test": "node --test tests/api.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
