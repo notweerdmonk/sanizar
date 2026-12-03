@@ -33,7 +33,7 @@
  */
 
 /** @brief JPL Horizons API endpoint used to retrieve ephemerides. */
-const HORIZONS_API = "https://ssd.jpl.nasa.gov/api/horizons.api";
+const HORIZONS_API = process.env.HORIZONS_API_BASE_URL || "https://ssd.jpl.nasa.gov/api/horizons.api";
 
 /** @brief Approximate J2000 obliquity, in radians. */
 const OBLIQUITY_RAD = (23.4392911 * Math.PI) / 180;

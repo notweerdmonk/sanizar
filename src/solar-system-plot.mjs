@@ -34,7 +34,7 @@
 import { EVEREST } from "./horizons-planets.mjs";
 
 /** @brief JPL Horizons API endpoint used to retrieve ephemerides. */
-const HORIZONS_API = "https://ssd.jpl.nasa.gov/api/horizons.api";
+const HORIZONS_API = process.env.HORIZONS_API_BASE_URL || "https://ssd.jpl.nasa.gov/api/horizons.api";
 
 /** @brief Number of kilometers in one astronomical unit. */
 const KM_PER_AU = 149_597_870.7;

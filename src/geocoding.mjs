@@ -4,7 +4,7 @@
  */
 
 /** @brief Nominatim API base URL. */
-const BASE_URL = "https://nominatim.openstreetmap.org";
+const BASE_URL = process.env.NOMINATIM_BASE_URL || "https://nominatim.openstreetmap.org";
 
 /** @brief User-Agent identifying this application to the geocoding service. */
 const HEADERS = {
