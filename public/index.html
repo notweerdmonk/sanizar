@@ -627,7 +627,9 @@
         textNode.setAttribute("font-family", "ui-monospace, SFMono-Regular, Consolas, monospace");
         textNode.setAttribute("font-size", String(fontSize));
         textNode.setAttribute("fill", "#e5e7eb");
-        textNode.textContent = lines[i];
+        textNode.setAttribute("xml:space", "preserve");
+        textNode.setAttribute("style", "white-space: pre");
+        textNode.textContent = lines[i].replace(/ /g, "\u00A0").replace(/\t/g, "\u00A0\u00A0\u00A0\u00A0");
         svgNode.append(textNode);
       }
 
