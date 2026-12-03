@@ -53,6 +53,73 @@ node main.mjs -p jupiter
 Supported planet names are configured in `planetary-system-plot.mjs`.
 Names are case-insensitive.
 
+## Web app (SPA)
+
+After the terminal implementation, the project also ships a single-page web
+application that renders the same Horizons-based scenes in the browser:
+
+- `public/index.html` — SPA landing page (mode selector, planet selector,
+  vantage/observer input, ASCII/Plot toggle, Load plot, Download SVG, zoom controls
+  (hover "+" / "−" buttons along the right edge of the plot viewport, a "Reset view"
+  button alongside them in the zoom-controls overlay, mouse wheel zoom,
+  drag-to-pan), auto-refresh).
+- `src/server.mjs` — Node HTTP server exposing `GET /api/plot?...` and serving
+  the SPA at `/`.
+
+Start the web app:
+
+```sh
+npm run serve
+# equivalent to
+node ./src/server.mjs
+```
+
+Then open <http://localhost:3000/>.
+
+The web app accepts a single **vantage / observer** input: a place name (e.g.,
+`Mount Everest`) or explicit observer coordinates (e.g., `27.9881,86.925,8.849`);
+explicit coordinates take precedence when parsed as a coordinate triple. The
+**ASCII / Plot** toggle selects the rendering returned by the backend
+(`render=ascii` → ASCII `<pre>`; `render=plot` → SVG).
+
+The **Download** button exports the current plot:
+
+- **Plot (SVG) mode:** downloads the rendered SVG (serialized from the live SVG
+  plot view).
+- **ASCII mode:** converts the ASCII plot text into an SVG document on the fly
+  (text elements only — no image paths; monospace; computed viewBox; header lines
+  for title, epoch, vantage/observer, and units precede the ASCII body) and
+  downloads it as `sanizar-<mode>-ascii.svg` (e.g., `sanizar-solar-ascii.svg`).
+Both downloaded SVG documents (the plot SVG and the ASCII SVG) include a black
+background rectangle (a `<rect>` sized from the SVG viewBox, `fill="#000000"`),
+so they render with a black background in any viewer.
+
+Plot (SVG) mode supports zoom: scroll to zoom (plot-centered), drag to pan, hover the
+plot viewport to reveal "+" / "−" / "Reset view" buttons (zoom in/out in quanta of
+×1.25 / ÷1.25). All three buttons appear on the right side of the plot viewport.
+**Reset view** resets the zoom and re-centers the plot (fitted view). Zoom is retained across auto-refresh redraws
+and window resizes.
+Switching to a different plot (e.g., the solar system ↔ a planetary system) resets the
+zoom to that plot's fitted view.
+Plot content bounds are computed in screen space (the coordinate space of the zoom
+transform), so planetary-system plots (large data ranges) render immediately at the
+fitted view without requiring a zoom interaction.
+Zooming (scroll, `+` / `−` buttons) keeps the plot centered on its content
+center when the plot has not been panned. After panning (drag), the panned
+position is maintained through zooms. The pan is clamped so at least 48px of
+the plot stays visible on each side (applied while panning and after each
+zoom).
+Zoom-out never shrinks the plot below the fitted view (the zoom-out
+candidate is floored at the fitted scale, `FIT_SCALE` = 1), and a zoom
+interaction that does not change the scale is a no-op (the current
+pan/zoom offset is preserved). Zoom-in magnifies the plot (content may
+overflow the viewport; drag to pan). The zoom scale stays within
+[1, 10] (`+`/`-` buttons step ×1.25 / ÷1.25; the mouse wheel zooms
+continuously).
+
+Backend tests use a mock Horizons API via `.env` (`HORIZONS_API_BASE_URL`,
+`NOMINATIM_BASE_URL`) pointing at `scratch/mock_horizons_server.mjs`.
+
 ## Vantage point
 
 The plot vantage point is configurable. The default vantage is the Mount
@@ -119,6 +186,8 @@ the panel.
   forwards observer coordinates into fetch and render cycles.
 - `src/main.mjs` — command-line entry point and mode selection; resolves the
   vantage point (`--vantage` / `--observer`) and prompts when none is given.
+- `src/server.mjs` — Node HTTP server: `GET /api/plot?mode=solar|planet&render=ascii|plot&vantage=...&observer=...`, serves `public/index.html`.
+- `public/index.html` — SPA landing page (mode/planet/vantage controls, ASCII/Plot toggle, Load plot, SVG download, auto-refresh).
 
 ## Lint
 
