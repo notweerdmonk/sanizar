@@ -117,8 +117,11 @@ overflow the viewport; drag to pan). The zoom scale stays within
 [1, 10] (`+`/`-` buttons step ×1.25 / ÷1.25; the mouse wheel zooms
 continuously).
 
-Backend tests use a mock Horizons API via `.env` (`HORIZONS_API_BASE_URL`,
-`NOMINATIM_BASE_URL`) pointing at `scratch/mock_horizons_server.mjs`.
+Backend tests use a mock Horizons/Nominatim server at
+`tests/mock_horizons_server.mjs` (port override via `MOCK_PORT`, default
+4545). Copy `.env.example` to `.env` and point `HORIZONS_API_BASE_URL` /
+`NOMINATIM_BASE_URL` at the mock (e.g., `http://localhost:4545`) to run
+offline; the committed `.env.example` already uses the mock URLs.
 
 ## Vantage point
 
@@ -202,6 +205,19 @@ Apply automatic fixes where available:
 ```sh
 npm run lint:fix
 ```
+
+## Test
+
+Run the automated API smoke test (spawns the mock Horizons/Nominatim server
+and `src/server.mjs`, asserts the endpoints, then tears both down):
+
+```sh
+npm test
+```
+
+The test uses the built-in `node:test` runner and requires no `.env`; it
+points the app at the mock via `HORIZONS_API_BASE_URL` / `NOMINATIM_BASE_URL`.
+Override the mock port with `MOCK_PORT` (default 4545) if needed.
 
 ## Screenshots
 
