@@ -277,6 +277,10 @@ Sun-centered ecliptic XY projection (AU; z component omitted)                   
 
 ```
 
+### Solar system (plot)
+
+![Solary system](./static/sanizar-solar-system-plot.svg "Solar system (plot)")
+
 ### Planetary system - Saturn
 
 ```console
@@ -329,6 +333,10 @@ Saturn-centered ecliptic XY projection (km; z omitted)                          
                                                             |
 
 ```
+
+### Planetary system - Jupiter (plot)
+
+![Planetary system - Jupiter](./static/sanizar-planet-jupiter-plot.svg "Planetary system - Jupiter (plot)")
 
 
 ## Horizons service notes
