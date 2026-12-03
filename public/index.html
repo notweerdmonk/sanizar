@@ -636,6 +636,14 @@
       return svgNode;
     }
 
+    function downloadBaseName() {
+      if (modeInput.value === "planet") {
+        const planet = (nameInput.value || "planet").trim().toLowerCase().replace(/\s+/g, "-");
+        return `sanizar-planet-${planet}`;
+      }
+      return "sanizar-solar-system";
+    }
+
     function downloadAsciiScene(scene) {
       const svgNode = createAsciiSvgNode(scene);
       const blob = new Blob(
@@ -646,7 +654,7 @@
       const link = document.createElement("a");
 
       link.href = url;
-      link.download = `sanizar-${modeInput.value}-ascii.svg`;
+      link.download = `${downloadBaseName()}-ascii.svg`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
@@ -686,7 +694,7 @@
       const link = document.createElement("a");
 
       link.href = url;
-      link.download = "planetary-system-plot.svg";
+      link.download = `${downloadBaseName()}-plot.svg`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
