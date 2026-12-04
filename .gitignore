@@ -4,3 +4,5 @@ npm-debug.log*
 coverage/
 .env
 README.html
+playwright-report/
+test-results/
