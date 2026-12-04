@@ -65,7 +65,7 @@ function gridFingerprint(plotText) {
  * error unless stopped.
  *
  * @param {Object} [options={}] Updater configuration.
- * @param {number} [options.intervalMs=600000] Delay in milliseconds between
+ * @param {number} [options.intervalMs=10800000] Delay in milliseconds between
  * completed update cycles. Must be finite and greater than zero.
  * @param {Object} [options.renderOptions={}] Options forwarded to
  * `renderSolarSystemAscii()`.
@@ -83,7 +83,7 @@ function gridFingerprint(plotText) {
  * @throws {RangeError} If `intervalMs` is not finite and greater than zero.
  */
 export function startPlanetPlotUpdater({
-  intervalMs = 60 * 60 * 1000,
+  intervalMs = 3 * 60 * 60 * 1000,
   renderOptions = {},
   observer,
   output = process.stdout,
@@ -173,7 +173,7 @@ export function startPlanetPlotUpdater({
  * @param {Object} options Updater configuration.
  * @param {string} options.planetName Name of a planet supported by
  * `resolvePlanet()`.
- * @param {number} [options.intervalMs=600000] Delay in milliseconds between
+ * @param {number} [options.intervalMs=10800000] Delay in milliseconds between
  * completed update cycles. Must be finite and greater than zero.
  * @param {Object} [options.renderOptions={}] Options forwarded to
  * `renderPlanetarySystem()`.
@@ -192,7 +192,7 @@ export function startPlanetPlotUpdater({
  */
 export function startPlanetarySystemPlotUpdater({
   planetName,
-  intervalMs = 60 * 60 * 1000,
+  intervalMs = 3 * 60 * 60 * 1000,
   renderOptions = {},
   observer,
   output = process.stdout,

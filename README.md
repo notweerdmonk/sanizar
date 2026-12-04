@@ -189,7 +189,7 @@ Press **Ctrl+C** to stop the updater.
   sharing a grid cell are represented by `@`.
 
 The refresh interval and rendering dimensions are currently configured in
-`src/main.mjs`. The default refresh interval is 60 minutes. Adjust
+`src/main.mjs`. The default refresh interval is 3 hours. Adjust
 `intervalMs`, `width`, `panelWidth`, or `colsPerRow` there to change the
 updater or plot layout. Note that `panelWidth` is passed to the renderers;
 check each renderer’s implementation to confirm whether it uses that option

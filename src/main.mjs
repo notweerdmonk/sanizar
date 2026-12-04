@@ -199,7 +199,7 @@ try {
     if (positionalArgs.length > 1) throw new Error("Unexpected extra arguments");
 
     stop = startPlanetPlotUpdater({
-      intervalMs: 60 * 60 * 1000,
+      intervalMs: 3 * 60 * 60 * 1000,
       renderOptions: {
         width: 120,
         panelWidth: 64,
@@ -216,7 +216,7 @@ try {
 
     stop = startPlanetarySystemPlotUpdater({
       planetName: positionalArgs[1],
-      intervalMs: 60 * 60 * 1000,
+      intervalMs: 3 * 60 * 60 * 1000,
       renderOptions: {
         width: 120,
         panelWidth: 64,
