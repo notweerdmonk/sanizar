@@ -4,8 +4,9 @@ _A brilliant vista for the solar system in terminal_
 
 ## Solar System ASCII Plotter
 
-A Node.js command-line application that retrieves positions from the JPL
-Horizons API and displays them as two-dimensional ASCII plots.
+A Node.js application that retrieves positions from the JPL Horizons API and
+displays them as two-dimensional ASCII plots in the terminal, plus a
+single-page web app that renders the same scenes in the browser.
 
 ## Requirements
 
@@ -33,8 +34,8 @@ The solar-system mode can also be selected explicitly:
 
 ```sh
 npm run solar
-node main.mjs --solar-system
-node main.mjs -ss
+node src/main.mjs --solar-system
+node src/main.mjs -ss
 ```
 
 To plot a planet and its supported satellites:
@@ -46,12 +47,25 @@ npm run planet -- jupiter
 Or invoke the CLI directly:
 
 ```sh
-node main.mjs --planet jupiter
-node main.mjs -p jupiter
+node src/main.mjs --planet jupiter
+node src/main.mjs -p jupiter
 ```
 
 Supported planet names are configured in `planetary-system-plot.mjs`.
 Names are case-insensitive.
+
+## npm commands
+
+| Script | Description |
+| --- | --- |
+| `npm start` | Start the solar-system plot (default mode). |
+| `npm run solar` | Start the solar-system plot explicitly (`--solar-system` / `-ss`). |
+| `npm run planet -- <name>` | Plot a planet and its supported satellites (`--planet <name>` / `-p <name>`). |
+| `npm run serve` | Start the web app (SPA + `GET /api/plot`) at <http://localhost:3000/>. |
+| `npm test` | Run the automated API smoke test (self-contained; spawns the mock server and `src/server.mjs`). |
+| `npm run lint` | Run ESLint. |
+| `npm run lint:fix` | Run ESLint with automatic fixes. |
+| `npm run check-tty` | Print whether stdout is a TTY. |
 
 ## Web app (SPA)
 
@@ -75,6 +89,12 @@ node ./src/server.mjs
 ```
 
 Then open <http://localhost:3000/>.
+
+The SPA provides: mode and planet selectors, vantage/observer input (place
+name or `latitude,longitude,altitude`), an ASCII/Plot toggle, Load plot,
+Download SVG, auto-refresh, and plot zoom (mouse wheel, `+` / `−` buttons,
+Reset view, drag-to-pan with clamped pan). The backend endpoint is
+`GET /api/plot?mode=solar|planet&render=ascii|plot&vantage=...&observer=...`.
 
 The web app accepts a single **vantage / observer** input: a place name (e.g.,
 `Mount Everest`) or explicit observer coordinates (e.g., `27.9881,86.925,8.849`);
@@ -120,11 +140,8 @@ overflow the viewport; drag to pan). The zoom scale stays within
 [1, 10] (`+`/`-` buttons step ×1.25 / ÷1.25; the mouse wheel zooms
 continuously).
 
-Backend tests use a mock Horizons/Nominatim server at
-`tests/mock_horizons_server.mjs` (port override via `MOCK_PORT`, default
-4545). Copy `.env.example` to `.env` and point `HORIZONS_API_BASE_URL` /
-`NOMINATIM_BASE_URL` at the mock (e.g., `http://localhost:4545`) to run
-offline; the committed `.env.example` already uses the mock URLs.
+See [Tests](#tests) for the automated API smoke test and the mock
+Horizons/Nominatim server.
 
 ## Vantage point
 
@@ -172,11 +189,11 @@ Press **Ctrl+C** to stop the updater.
   sharing a grid cell are represented by `@`.
 
 The refresh interval and rendering dimensions are currently configured in
-`main.mjs`. The default refresh interval is 10 minutes. Adjust `intervalMs`,
-`width`, `panelWidth`, or `colsPerRow` there to change the updater or plot
-layout. Note that `panelWidth` is passed to the renderers; check each
-renderer’s implementation to confirm whether it uses that option to constrain
-the panel.
+`src/main.mjs`. The default refresh interval is 60 minutes. Adjust
+`intervalMs`, `width`, `panelWidth`, or `colsPerRow` there to change the
+updater or plot layout. Note that `panelWidth` is passed to the renderers;
+check each renderer’s implementation to confirm whether it uses that option
+to constrain the panel.
 
 ## Project files
 
@@ -209,7 +226,7 @@ Apply automatic fixes where available:
 npm run lint:fix
 ```
 
-## Test
+## Tests
 
 Run the automated API smoke test (spawns the mock Horizons/Nominatim server
 and `src/server.mjs`, asserts the endpoints, then tears both down):
@@ -220,7 +237,25 @@ npm test
 
 The test uses the built-in `node:test` runner and requires no `.env`; it
 points the app at the mock via `HORIZONS_API_BASE_URL` / `NOMINATIM_BASE_URL`.
-Override the mock port with `MOCK_PORT` (default 4545) if needed.
+
+Test files:
+
+- `tests/api.test.mjs` — self-contained API smoke test (`GET /` with zoom
+  controls, `/api/plot` solar/planet/ascii 200, bogus mode 400, download
+  markup checks).
+- `tests/mock_horizons_server.mjs` — mock Horizons + Nominatim server
+  (port override via `MOCK_PORT`, default 4545).
+- `tests/nominatim_cli.mjs` — manual Nominatim CLI probe.
+
+For manual/offline runs, copy `.env.example` to `.env` and point
+`HORIZONS_API_BASE_URL` / `NOMINATIM_BASE_URL` at the mock (e.g.,
+`http://localhost:4545`); the committed `.env.example` already uses the mock
+URLs.
+
+## Continuous integration
+
+GitHub Actions (`.github/workflows/ci.yml`) runs `npm run lint` and `npm test`
+in parallel on every push to `master` (Node 22, `npm ci`).
 
 ## Screenshots
 
@@ -279,7 +314,7 @@ Sun-centered ecliptic XY projection (AU; z component omitted)                   
 
 ### Solar system (plot)
 
-![Solary system](./static/sanizar-solar-system-plot.svg "Solar system (plot)")
+![Solar system](./static/sanizar-solar-system-plot.svg "Solar system (plot)")
 
 ### Planetary system - Saturn
 
