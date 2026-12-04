@@ -252,6 +252,19 @@ For manual/offline runs, copy `.env.example` to `.env` and point
 `http://localhost:4545`); the committed `.env.example` already uses the mock
 URLs.
 
+## End-to-end tests
+
+Run the Playwright E2E suite (starts the mock server and `src/server.mjs`
+automatically, then drives the SPA in a headless browser):
+
+```sh
+npm run test:e2e
+```
+
+The suite covers initial load, solar/planet plots, ASCII/Plot rendering,
+vantage/observer input, SVG downloads, zoom/pan, and the error path. Use
+`npm run test:all` to run the API smoke test and the E2E suite.
+
 ## Continuous integration
 
 GitHub Actions (`.github/workflows/ci.yml`) runs `npm run lint` and `npm test`
