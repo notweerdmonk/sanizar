@@ -21,7 +21,7 @@ const EVEREST = {
 
 /**
  * @brief Builds a mock Horizons state-vector `result` string.
- * @details The sanizer client parses the first state-vector row between the
+ * @details The sanizar client parses the first state-vector row between the
  * `$$SOE` and `$$EOE` markers for X, Y, Z, VX, VY, and VZ components.
  * @param {string} targetId Horizons target identifier.
  * @returns {string} Horizons text-format state vector.
