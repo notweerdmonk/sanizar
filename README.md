@@ -1,8 +1,6 @@
 # sanizar
 
-_A brilliant vista for the solar system in terminal_
-
-## Solar System ASCII Plotter
+_**A [brilliant vista](https://sanizar.onrender.com) for the solar system in terminal**_
 
 A Node.js application that retrieves positions from the JPL Horizons API and
 displays them as two-dimensional ASCII plots in the terminal, plus a
@@ -389,11 +387,13 @@ Saturn-centered ecliptic XY projection (km; z omitted)                          
 
 ## Horizons service notes
 
-The application depends on JPL Horizons being reachable. Requests can fail
-temporarily, including with HTTP 503 responses. Satellite requests should be
-kept sequential to avoid bursts of concurrent requests. If temporary failures
-persist, consider adding retries with exponential backoff in the Horizons
-request code.
+The application depends on JPL Horizons being reachable.
+
+> [!NOTE]
+> Requests can fail temporarily, including with HTTP 503 responses. Satellite
+> requests should be kept sequential to avoid bursts of concurrent asynchronous
+> requests. If temporary failures persist, consider adding retries with backoffs
+> in the Horizons request code.
 
 ## License
 
